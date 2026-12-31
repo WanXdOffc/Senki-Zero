@@ -885,10 +885,12 @@ func _hud() -> BattleHUD:
 	return BattleContext.hud()
 
 func _report_kill(who: BattleCharacter) -> void:
-	var s := who.slayer
-	if s != null and s.master_unit != null:
+	if not is_instance_valid(who.slayer):
+		return
+	var s: BattleCharacter = who.slayer
+	if is_instance_valid(s.master_unit):
 		s = s.master_unit
-	if s == null or s == who or s.role == "Frog":
+	if not is_instance_valid(s) or s == who or s.role == "Frog":
 		return
 	var hud := _hud()
 	if hud != null:
