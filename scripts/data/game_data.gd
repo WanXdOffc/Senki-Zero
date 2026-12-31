@@ -133,6 +133,8 @@ const GEAR_INFO := [
 	"desc": "Ramen restores an extra 3000 HP."},
 	{"name": "Chain Ninja Armor",
 	"desc": "Raises max HP by 6000 and reduces damage taken by 25%."},
+	{"name": "Chakra Scroll",
+	"desc": "Raises Max Chakra by +40 and adds +4.5/s passive Chakra regeneration."},
 ]
 
 const HIT_TYPES := [

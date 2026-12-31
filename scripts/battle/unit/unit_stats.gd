@@ -36,6 +36,8 @@ static func to_int(v, fallback: int) -> int:
 	return int(s) if s.is_valid_int() else fallback
 
 static func gear_cost(gear_type: int) -> int:
+	if gear_type == 9:
+		return 1000
 	return 500 if gear_type % 3 == 0 else 1000
 
 static func gear_name(gear_type: int) -> String:
@@ -96,6 +98,10 @@ func parse_stats() -> void:
 	u._base_attack2 = int(u.skills[2].value)
 	u._base_attack3 = int(u.skills[3].value)
 	u._base_walk_speed = float(u.walk_speed)
+	var scroll_count: int = u.gear_array.count(9)
+	u.max_chakra = 100.0 + 40.0 * float(scroll_count)
+	u.chakra_regen_bonus = 4.5 * float(scroll_count)
+	u.chakra = clampf(float(u.chakra), 0.0, float(u.max_chakra))
 	sync_heart_avatar()
 	sync_bamen_avatar()
 
@@ -209,6 +215,61 @@ func cooldown_bypass() -> bool:
 	var b := BattleContext.battle()
 	return b != null and bool(b.get("training_no_cd"))
 
+func chakra_bypass() -> bool:
+	var b := BattleContext.battle()
+	return b != null and bool(b.get("training_inf_chakra"))
+
+func skill_chakra_cost(idx: int) -> float:
+	if idx < 1 or idx > 3:
+		return 0.0
+	var sk_data: Dictionary = u.skills.get(idx, {})
+	if int(sk_data.get("value", 0)) <= 0:
+		var act_name: String = str(u.skill_action.get(idx, "skill%02d" % idx))
+		var act: Dictionary = u.actions.get(act_name, {})
+		var has_offense := false
+		for step in act.get("steps", []):
+			var stype: String = str(step.get("type", ""))
+			if stype in ["setBullet", "setMon", "setClone", "setTrap", "setAttackBox"]:
+				has_offense = true
+				break
+		if not has_offense:
+			return 10.0
+	match idx:
+		1:
+			return 18.0
+		2:
+			return 26.0
+		3:
+			return 34.0
+	return 0.0
+
+func has_enough_chakra(idx: int) -> bool:
+	if chakra_bypass():
+		return true
+	return float(u.chakra) + 0.01 >= skill_chakra_cost(idx)
+
+func spend_chakra(amount: float) -> bool:
+	if chakra_bypass():
+		return true
+	if float(u.chakra) + 0.01 < amount:
+		return false
+	u.chakra = clampf(float(u.chakra) - amount, 0.0, float(u.max_chakra))
+	u.chakra_changed.emit(float(u.chakra), float(u.max_chakra))
+	return true
+
+func restore_chakra(amount: float) -> void:
+	if amount <= 0.0 or bool(u.is_dead):
+		return
+	var prev: float = float(u.chakra)
+	u.chakra = clampf(prev + amount, 0.0, float(u.max_chakra))
+	if not is_equal_approx(prev, float(u.chakra)):
+		u.chakra_changed.emit(float(u.chakra), float(u.max_chakra))
+
+func in_base_fountain() -> bool:
+	if bool(u._in_own_base()):
+		return true
+	return absf(u.global_position.x - (u.spawn_point as Vector2).x) <= 220.0
+
 func training_speed_on() -> bool:
 	var b := BattleContext.battle()
 	return b != null and bool(b.get("training_speed"))
@@ -224,8 +285,28 @@ func apply_training_speed(on: bool) -> void:
 func tick_timers(delta: float) -> void:
 	if float(u._ai_hesitate_t) > 0.0:
 		u._ai_hesitate_t = maxf(0.0, float(u._ai_hesitate_t) - delta)
+	if float(u._no_chakra_sfx_t) > 0.0:
+		u._no_chakra_sfx_t = maxf(0.0, float(u._no_chakra_sfx_t) - delta)
+	if float(u._base_fx_t) > 0.0:
+		u._base_fx_t = maxf(0.0, float(u._base_fx_t) - delta)
 	if float(u._ougi_roll_cd) > 0.0:
 		u._ougi_roll_cd = maxf(0.0, float(u._ougi_roll_cd) - delta)
+	if str(u.role) == "Hero" and not bool(u.is_dead) and not bool(u.is_guardian()):
+		var b_node := BattleContext.battle()
+		var m_id: String = str(b_node.get("mode_id")) if b_node != null else "1v1"
+		var ckr_rate: float = 4.5 if m_id in ["1v1", "deathmatch"] else 2.5
+		ckr_rate += float(u.chakra_regen_bonus)
+		if in_base_fountain():
+			ckr_rate += 24.0
+			if (float(u.chakra) < float(u.max_chakra) or int(u.hp) < int(u.max_hp)) and float(u._base_fx_t) <= 0.0:
+				u._base_fx_t = 0.9
+				u._spawn_effect("hp_restore")
+				if float(u.chakra) < float(u.max_chakra) and b_node != null and b_node.has_method("spawn_status_text"):
+					b_node.call("spawn_status_text", u.global_position + Vector2(0.0, -float(u.body_h) * 0.65), "+CHAKRA", Color("#1E88E5"))
+		if chakra_bypass():
+			u.chakra = float(u.max_chakra)
+		elif float(u.chakra) < float(u.max_chakra):
+			restore_chakra(ckr_rate * delta)
 	if cooldown_bypass():
 		for k in u._cd.keys():
 			u._cd[k] = 0.0
@@ -364,7 +445,7 @@ func update_healing_flag() -> void:
 	if bool(u.is_dead) or str(u.role) != "Hero" or bool(u.is_guardian()) or bool(u.is_controlled):
 		u.is_healing = false
 		return
-	u.is_healing = bool(u._in_own_base()) and int(u.hp) < int(u.max_hp)
+	u.is_healing = in_base_fountain() and (int(u.hp) < int(u.max_hp) or float(u.chakra) < float(u.max_chakra))
 
 func base_restore_tick() -> void:
 	if bool(u.is_dead) or str(u.role) != "Hero" or bool(u.is_guardian()):
@@ -388,6 +469,7 @@ func use_item() -> void:
 		u._can_item = false
 		u._item_cd = 3.0
 	heal(3000 + int(u.gear_recover_value))
+	restore_chakra(float(u.max_chakra) * 0.30)
 	u._spawn_effect("hp_restore")
 	if str(u.unit_name) in ["Kankuro", "Chiyo", "Kiba", "Kakuzu"]:
 		for mo in u.monster_array:
@@ -400,7 +482,7 @@ func can_item_while_hurt() -> bool:
 	return int(u.state) in [St.HURT, St.KNOCKDOWN, St.FLOAT, St.AIRHURT]
 
 func set_gear(gear_type: int) -> bool:
-	if not bool(u.gear_enabled) or gear_type < 0 or gear_type > 8:
+	if not bool(u.gear_enabled) or gear_type < 0 or gear_type >= GameData.GEAR_INFO.size():
 		return false
 	if u.gear_array.size() > 2:
 		return false
@@ -438,6 +520,11 @@ func apply_gear_passive(gear_type: int) -> void:
 			u.has_armor = true
 			update_hp_bar()
 			u.health_changed.emit(int(u.hp), int(u.max_hp))
+		9:
+			u.max_chakra = float(u.max_chakra) + 40.0
+			u.chakra = minf(float(u.chakra) + 40.0, float(u.max_chakra))
+			u.chakra_regen_bonus = float(u.chakra_regen_bonus) + 4.5
+			u.chakra_changed.emit(float(u.chakra), float(u.max_chakra))
 
 func try_buy_gear(g1: int, g2: int, g3: int) -> void:
 	var max_gear: int = diff_int("max_ai_gear", 3)

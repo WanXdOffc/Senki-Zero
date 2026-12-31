@@ -7,11 +7,12 @@ const TRAIN_GOLD := Color("#ffd76a")
 const TRAIN_CONTROLS := [
 	{"key": "no_cd", "label": "NO CD", "toggle": true, "col": 0, "row": 0, "span": 1},
 	{"key": "speed", "label": "SPEED", "toggle": true, "col": 1, "row": 0, "span": 1},
-	{"key": "full_ckr", "label": "FULL CKR", "toggle": false, "col": 0, "row": 1, "span": 1},
-	{"key": "max_lv", "label": "MAX LV", "toggle": false, "col": 1, "row": 1, "span": 1},
-	{"key": "add_coin", "label": "+3000 COIN", "toggle": false, "col": 0, "row": 2, "span": 1},
-	{"key": "heal_reset", "label": "HEAL / RESET", "toggle": false, "col": 1, "row": 2, "span": 1},
-	{"key": "dummy_attack", "label": "DUMMY", "toggle": true, "col": 0, "row": 3, "span": 2},
+	{"key": "inf_chakra", "label": "INF CHAKRA", "toggle": true, "col": 0, "row": 1, "span": 1},
+	{"key": "full_ckr", "label": "FULL CKR", "toggle": false, "col": 1, "row": 1, "span": 1},
+	{"key": "max_lv", "label": "MAX LV", "toggle": false, "col": 0, "row": 2, "span": 1},
+	{"key": "add_coin", "label": "+3000 COIN", "toggle": false, "col": 1, "row": 2, "span": 1},
+	{"key": "heal_reset", "label": "HEAL / RESET", "toggle": false, "col": 0, "row": 3, "span": 1},
+	{"key": "dummy_attack", "label": "DUMMY", "toggle": true, "col": 1, "row": 3, "span": 1},
 ]
 
 var _root: Control = null
@@ -47,8 +48,8 @@ func build(root: Control, design_w: float, scale_s: float) -> void:
 	_btn.pressed.connect(toggle)
 	_root.add_child(_btn)
 
-	var pw := 196.0
-	var ph := 128.0
+	var pw := 204.0
+	var ph := 134.0
 	_panel = Panel.new()
 	_panel.name = "TrainingPanel"
 	var sb := StyleBoxFlat.new()
@@ -136,6 +137,8 @@ func _on_action(key: String) -> void:
 	match key:
 		"no_cd":
 			battle.call("set_training_no_cd", not bool(battle.get("training_no_cd")))
+		"inf_chakra":
+			battle.call("set_training_inf_chakra", not bool(battle.get("training_inf_chakra")))
 		"speed":
 			battle.call("set_training_speed", not bool(battle.get("training_speed")))
 		"full_ckr":
@@ -167,16 +170,19 @@ func refresh() -> void:
 			"no_cd":
 				on = bool(battle.get("training_no_cd"))
 				text = "NO CD: %s" % ("ON" if on else "OFF")
+			"inf_chakra":
+				on = bool(battle.get("training_inf_chakra"))
+				text = "INF CKR: %s" % ("ON" if on else "OFF")
 			"speed":
 				on = bool(battle.get("training_speed"))
 				text = "SPEED: %s" % ("ON" if on else "OFF")
 			"dummy_attack":
 				on = bool(battle.get("training_dummy_attack"))
-				text = "DUMMY: %s" % ("ATTACK" if on else "IDLE")
+				text = "DUMMY: %s" % ("ATK" if on else "IDLE")
 		btn.text = text
-		var active_color := Color("#ff8d8d") if str(key) == "dummy_attack" else Color("#8dff8d")
+		var active_color := Color("#ff8d8d") if str(key) == "dummy_attack" else (Color("#64b5f6") if str(key) == "inf_chakra" else Color("#8dff8d"))
 		btn.add_theme_color_override("font_color", active_color if on else Color.WHITE)
-		var bg_on := Color(0.32, 0.10, 0.10, 0.95) if str(key) == "dummy_attack" else Color(0.10, 0.24, 0.10, 0.95)
+		var bg_on := Color(0.32, 0.10, 0.10, 0.95) if str(key) == "dummy_attack" else (Color(0.08, 0.19, 0.36, 0.95) if str(key) == "inf_chakra" else Color(0.10, 0.24, 0.10, 0.95))
 		var bg_off := Color(0.12, 0.14, 0.18, 0.95)
 		for state in ["normal", "hover", "pressed", "focus"]:
 			var sb := btn.get_theme_stylebox(state) as StyleBoxFlat

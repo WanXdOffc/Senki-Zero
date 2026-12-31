@@ -7,6 +7,7 @@ const _UnitStats := preload("res://scripts/battle/unit/unit_stats.gd")
 const _UnitTimeline := preload("res://scripts/battle/unit/unit_timeline.gd")
 
 signal health_changed(hp: int, max_hp: int)
+signal chakra_changed(chakra: float, max_chakra: float)
 signal died(character: BattleCharacter)
 
 const SPEED_SCALE := 0.375
@@ -91,10 +92,17 @@ var body_h := float(DEFAULT_BODY_H)
 var combat_point := 0
 var ckr := 0
 var ckr2 := 0
+var chakra: float = 100.0
+var max_chakra: float = 100.0
+var chakra_regen_bonus: float = 0.0
+var _no_chakra_sfx_t: float = 0.0
+var _base_fx_t: float = 0.0
 var coin := 50
 var kill_num := 0
 var dead_num := 0
 var frog_num := 0
+var total_damage := 0
+var tower_kills := 0
 
 var n_attack := _atk(0, "nAttack", 16, 48)
 var skills := {}
@@ -291,6 +299,8 @@ static func _truthy(v) -> bool:
 	return s != "" and s != "0" and s != "false"
 
 static func gear_cost(gear_type: int) -> int:
+	if gear_type == 9:
+		return 1000
 	return 500 if gear_type % 3 == 0 else 1000
 
 static func gear_name(gear_type: int) -> String:
@@ -319,9 +329,11 @@ func _ready() -> void:
 
 	_parse_stats()
 	hp = max_hp
+	chakra = max_chakra
 	_build_hp_bar()
 	_setup_shadow()
 	health_changed.emit(hp, max_hp)
+	chakra_changed.emit(chakra, max_chakra)
 	if spawn_point == Vector2.ZERO:
 		spawn_point = global_position
 
@@ -619,6 +631,8 @@ func _revive() -> void:
 	modulate.a = 1.0
 	_set_visible(true)
 	set_hp(max_hp)
+	chakra = max_chakra
+	chakra_changed.emit(chakra, max_chakra)
 	_set_facing(1 if team == 1 else -1)
 	_play_loop(idle_action)
 	health_changed.emit(hp, max_hp)
@@ -702,11 +716,26 @@ func cast_skill(idx: int) -> void:
 		return
 	if BattleOverrides.skill_locked(self, idx, false):
 		return
+	if role == "Hero" and not has_enough_chakra(idx):
+		if is_player and _no_chakra_sfx_t <= 0.0:
+			_no_chakra_sfx_t = 0.35
+			var audio: Node = get_node_or_null("/root/AudioManager")
+			if audio != null:
+				audio.call("play_sfx", "res://assets/audio/Menu/cancel.ogg")
+			var battle: Node = BattleContext.battle()
+			if battle != null and battle.has_method("spawn_status_text"):
+				battle.call("spawn_status_text", global_position + Vector2(0.0, -body_h * 0.7), "NO CHAKRA", Color("#1E88E5"))
+			var hud_node: Node = BattleContext.hud()
+			if hud_node != null and hud_node.has_method("flash_no_chakra"):
+				hud_node.call("flash_no_chakra")
+		return
 	if not cooldown_bypass():
 		if not _can[idx]:
 			return
 		_can[idx] = false
 		_cd[idx] = _cd_max[idx]
+	if role == "Hero" and not chakra_bypass():
+		spend_chakra(skill_chakra_cost(idx))
 	var atk: Dictionary = skills.get(idx, _atk(0, "aAttack", 32, 48)).duplicate()
 	_cur_atk = atk
 	_cur_hit = ""
@@ -1394,6 +1423,21 @@ func _heal(amount: int) -> void:
 
 func _increase_ckr(value: int) -> void:
 	_stats.increase_ckr(value)
+
+func chakra_bypass() -> bool:
+	return _stats.chakra_bypass()
+
+func skill_chakra_cost(idx: int) -> float:
+	return _stats.skill_chakra_cost(idx)
+
+func has_enough_chakra(idx: int) -> bool:
+	return _stats.has_enough_chakra(idx)
+
+func restore_chakra(amount: float) -> void:
+	_stats.restore_chakra(amount)
+
+func spend_chakra(amount: float) -> bool:
+	return _stats.spend_chakra(amount)
 
 func use_item() -> void:
 	_stats.use_item()

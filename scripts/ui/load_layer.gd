@@ -203,10 +203,20 @@ func _build_header(vp: Vector2, mode_id: String, diff_id: String, map_id: int) -
 	_Theme.style_label(title_lbl, 30, _Theme.PAPER, true, 3, _Theme.INK)
 	_root.add_child(title_lbl)
 
-	var stage_badge := _Theme.make_badge("STAGE 0%d" % map_id, _Theme.OCHRE, _Theme.INK, _Theme.INK, 14, Vector2(4.0, 4.0))
-	stage_badge.position = Vector2(vp.x - 166.0, 18.0)
+	var map_name: String = "STAGE 0%d" % map_id
+	var cfg: Node = get_node_or_null("/root/GameConfig")
+	if cfg != null and cfg.has_method("get_map_info"):
+		var m_info: Dictionary = cfg.call("get_map_info", map_id)
+		map_name = str(m_info.get("name", map_name))
+	var stage_badge := _Theme.make_badge(map_name, _Theme.OCHRE, _Theme.INK, _Theme.INK, 13, Vector2(4.0, 4.0))
+	stage_badge.position = Vector2(vp.x - 256.0, 18.0)
+	stage_badge.custom_minimum_size = Vector2(226.0, 36.0)
 	stage_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(stage_badge)
+	var sb_txt := stage_badge.find_child("Text", true, false)
+	if sb_txt is Label:
+		(sb_txt as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		(sb_txt as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _build_vs_banner(vp: Vector2, mode_id: String, player_group: String, enemy_group: String,
 		p_roster: Array, e_roster: Array) -> void:

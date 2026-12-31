@@ -1,9 +1,11 @@
 class_name BattleHUD
 extends CanvasLayer
 
+const _Theme := preload("res://scripts/ui/manga_theme.gd")
 const _TrainingPanel := preload("res://scripts/battle/hud/training_panel.gd")
 const _BattleMinimap := preload("res://scripts/battle/hud/battle_minimap.gd")
 const _KillFeed := preload("res://scripts/battle/hud/kill_feed.gd")
+const _ComboCounter := preload("res://scripts/battle/hud/combo_counter.gd")
 
 const DESIGN_H := 320.0
 const BTN_SCALE := 0.8
@@ -13,16 +15,28 @@ const HPBAR := "UI/hpBar/hpBar"
 const FONT_DEFAULT := 36.0
 const FONT_SCORE := 48.0
 const FONT_COIN := 10.0
-const SCORE_BLUE := Color("1177cc")
-const SCORE_RED := Color("ff0000")
-const GEAR_BG_SLOTS := [
-	{"id": "gear_a", "x": 0.0, "y": 228.0},
-	{"id": "gear_b", "x": 35.0, "y": 208.0},
-	{"id": "gear_c", "x": 70.0, "y": 228.0},
-]
+
+const CHAKRA_BLUE := Color("#1E88E5")
+const HP_GREEN := Color("#2E9E5B")
+
+const KEYCAP_MAP := {
+	"attack": "J",
+	"skill1": "U",
+	"skill2": "I",
+	"skill3": "O",
+	"ougi1": "K",
+	"ougi2": "H",
+	"item": "L",
+	"gear06": "1",
+	"gear00": "2",
+	"gear03": "3",
+}
+
+const GEAR_SLOT_IDS := ["gear_a", "gear_b", "gear_c"]
 
 var scale_s := 1.0
 var design_w := 570.0
+var ui_s := 1.0
 var player: BattleCharacter
 
 var _root: Control
@@ -33,9 +47,26 @@ var _joy_thumb_home := Vector2.ZERO
 var _joy_base_center := Vector2.ZERO
 var _joy_active := false
 
+# Sumi-Manga Top-Left Status Panel
+var _hero_name_lbl: Label
+var _lv_lbl: Label
+var _hp_delay_fill: ColorRect
+var _hp_bar_fill: ColorRect
+var _hp_bar_max_w: float = 0.0
+var _hp_delay_ratio: float = 1.0
 var _hp_label: Label
 var _exp_label: Label
 var _coin_label: Label
+var _chakra_track: ColorRect
+var _chakra_bar_fill: ColorRect
+var _chakra_bar_max_w: float = 0.0
+var _chakra_label: Label
+var _chakra_flash_tw: Tween = null
+var _ougi_bar_fill: ColorRect
+var _ougi_bar_max_w: float = 0.0
+var _ougi_ready_lbl: Label
+
+# Top-Center Score & Timer
 var _kill_label: Label
 var _dead_label: Label
 var _kono_label: Label
@@ -47,6 +78,7 @@ var _pause_btn: TextureButton
 var _minimap: RefCounted
 var _kill_feed: RefCounted
 var _training_ui: RefCounted
+var _combo: RefCounted
 
 var _buttons := {}
 var _paused := false
@@ -61,21 +93,31 @@ var _face_unit := ""
 var _action_form := ""
 var _ougi_lock := {}
 var _ougi_gauge := {}
+var _cost_badges := {}
+var _keycaps: Array[Control] = []
+var _show_keycaps: bool = true
 var _suppress_opening := false
 
-# Dirty-check caches for HUD labels
+# Dirty-check caches
 var _last_hp := -1
+var _last_max_hp := -1
+var _last_lv := -1
 var _last_exp_text := ""
 var _last_coin := -1
+var _last_chakra_text := ""
+var _last_ougi_ckr := -1
 var _last_kill := -1
 var _last_dead := -1
 var _last_kono := -1
 var _last_aka := -1
 var _last_clock := ""
+var _last_hero_name := ""
 
 func _init() -> void:
 	_minimap = _BattleMinimap.new()
 	_kill_feed = _KillFeed.new()
+	_combo = _ComboCounter.new()
+	_show_keycaps = not OS.has_feature("mobile")
 
 func _ready() -> void:
 	layer = 10
@@ -94,20 +136,28 @@ func _rebuild() -> void:
 	_movable.clear()
 	_ougi_lock.clear()
 	_ougi_gauge.clear()
+	_cost_badges.clear()
+	_keycaps.clear()
 	if _training_ui != null:
 		_training_ui.clear_ui()
 	_minimap.clear_ui()
+	_combo.clear_ui()
 	_build()
 
 func _reset_label_caches() -> void:
 	_last_hp = -1
+	_last_max_hp = -1
+	_last_lv = -1
 	_last_exp_text = ""
 	_last_coin = -1
+	_last_chakra_text = ""
+	_last_ougi_ckr = -1
 	_last_kill = -1
 	_last_dead = -1
 	_last_kono = -1
 	_last_aka = -1
 	_last_clock = ""
+	_last_hero_name = ""
 
 func _px(cx: float, cy: float) -> Vector2:
 	return Vector2(cx * scale_s, (DESIGN_H - cy) * scale_s)
@@ -125,31 +175,6 @@ func _add_sprite(atlas: String, frame: String, top_left: Vector2, z: int, center
 	_root.add_child(sp)
 	return sp
 
-func _add_label(text: String, x: float, y: float, w: float, h: float, font_px: float, align := "left", color := Color.WHITE) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", maxi(8, int(round(font_px * scale_s))))
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", maxi(1, int(1.5 * scale_s)))
-	var bx := x
-	if align == "right":
-		bx = x - w
-	elif align == "center":
-		bx = x - w * 0.5
-	l.position = _tl(bx, y, w, h)
-	l.size = Vector2(w * scale_s, h * scale_s)
-	if align == "right":
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	elif align == "center":
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	else:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.z_index = 4000
-	_root.add_child(l)
-	return l
-
 func _layout_center(id: String, cx: float, cy: float) -> Vector2:
 	return HudLayout.center(id, Vector2(cx, cy), design_w)
 
@@ -157,6 +182,7 @@ func _build() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	scale_s = vp.y / DESIGN_H
 	design_w = vp.x / scale_s
+	ui_s = clampf(vp.y / 720.0, 0.72, 1.32)
 	_reset_label_caches()
 
 	_root = Control.new()
@@ -168,13 +194,14 @@ func _build() -> void:
 	player = BattleContext.player()
 
 	_build_joystick(vp)
-	_build_status_plate()
-	_build_gear_ui()
+	_build_status_panel(vp)
+	_build_score_banner(vp)
 	_build_buttons()
 	_build_minimap()
 	_build_training_tools()
 	_build_pause()
 	_kill_feed.attach(_root, scale_s)
+	_combo.attach(_root, vp)
 	_schedule_opening()
 
 func _schedule_opening() -> void:
@@ -210,6 +237,10 @@ func play_opening() -> void:
 	sp.play("open")
 	sp.animation_finished.connect(sp.queue_free)
 
+# ---------------------------------------------------------------------------
+# Virtual Joystick (100% HudLayout / LayoutEditor compatible)
+# ---------------------------------------------------------------------------
+
 func _build_joystick(_vp: Vector2) -> void:
 	_joy_home_center = _layout_center("joystick", 68.0, 56.0)
 
@@ -244,26 +275,331 @@ func _apply_joystick_home() -> void:
 		_joy_region.position = center - rsize * 0.5
 		_joy_region.size = rsize
 
-func _build_status_plate() -> void:
-	_add_sprite(UI, "status_bar_bg.png", _tl(0, 214, 159, 106), 0)
+# ---------------------------------------------------------------------------
+# Sumi-Manga Top-Left Status Panel (HP + Delayed Damage, Chakra, Ougi, Gear)
+# ---------------------------------------------------------------------------
 
-	var hp_font := FONT_DEFAULT * 0.35
-	_hp_label = _add_label("0", 0.0, 266.0, 70.0, hp_font, hp_font)
-	_exp_label = _add_label("0%", 94.0, 266.0, 44.0, hp_font, hp_font, "center")
-	_coin_label = _add_label("0", 121.0, 259.0, 60.0, FONT_COIN, FONT_COIN)
+func _build_status_panel(_vp: Vector2) -> void:
+	var card_w: float = 382.0 * ui_s
+	var card_h: float = 110.0 * ui_s
+	var card := Panel.new()
+	card.name = "StatusPanel"
+	card.position = Vector2(14.0 * ui_s, 12.0 * ui_s)
+	card.size = Vector2(card_w, card_h)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.z_index = 120
+	card.add_theme_stylebox_override("panel", _Theme.make_box(
+		_Theme.INK, _Theme.INK, maxi(2, int(3 * ui_s)), _Theme.VERMILION, Vector2(5.0, 5.0) * ui_s))
+	_root.add_child(card)
 
-	var count_font := FONT_DEFAULT * 0.26
-	_add_sprite(UI, "kill_icon.png", _tl(design_w - 114, 252, 21, 22), 4000)
-	_kill_label = _add_label("0", design_w - 98.5, 264.0 - count_font, 40.0, count_font, count_font)
-	_add_sprite(UI, "dead_icon.png", _tl(design_w - 88, 256, 16, 17), 4000)
-	_dead_label = _add_label("0", design_w - 75.0, 264.0 - count_font, 40.0, count_font, count_font)
+	var top_acc := ColorRect.new()
+	top_acc.color = _Theme.VERMILION
+	top_acc.position = Vector2(3.0, 3.0) * ui_s
+	top_acc.size = Vector2(card_w - 6.0 * ui_s, 4.0 * ui_s)
+	top_acc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(top_acc)
 
-	var score_font := FONT_SCORE * 0.35
-	_kono_label = _add_label("0", design_w - 42.0, 274.0 - score_font, 40.0, score_font, score_font, "right", SCORE_BLUE)
-	_aka_label = _add_label("0", design_w - 32.0, 274.0 - score_font, 40.0, score_font, score_font, "left", SCORE_RED)
-	_add_label(":", design_w - 37.0, 276.0 - 18.0, 20.0, 18.0, 18.0, "center")
+	# Portrait button (clickable to open Gear Shop)
+	var face_sz: float = 82.0 * ui_s
+	_gear_face = TextureButton.new()
+	_gear_face.name = "gear_face"
+	_gear_face.texture_normal = UiAtlas.texture(UI, "Kakashi_avator.png")
+	_gear_face.ignore_texture_size = true
+	_gear_face.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_gear_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_gear_face.position = Vector2(10.0, 14.0) * ui_s
+	_gear_face.size = Vector2(face_sz, face_sz)
+	_gear_face.z_index = 122
+	_gear_face.pressed.connect(_on_gear_face)
+	card.add_child(_gear_face)
+	_face_unit = ""
 
-	_clock = _add_label("00:00", 25.0, 0.0, 60.0, 14.4, 14.4, "center")
+	var face_bg := Panel.new()
+	face_bg.position = _gear_face.position - Vector2(2.0, 2.0) * ui_s
+	face_bg.size = _gear_face.size + Vector2(4.0, 4.0) * ui_s
+	face_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face_bg.z_index = 121
+	face_bg.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.OCHRE, maxi(1, int(2 * ui_s)), _Theme.INK, Vector2.ZERO))
+	card.add_child(face_bg)
+
+	# Level badge on portrait bottom-left
+	var lv_box := ColorRect.new()
+	lv_box.color = _Theme.OCHRE
+	lv_box.position = Vector2(-2.0, face_sz - 20.0 * ui_s)
+	lv_box.size = Vector2(42.0, 20.0) * ui_s
+	lv_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear_face.add_child(lv_box)
+
+	_lv_lbl = Label.new()
+	_lv_lbl.text = "LV 1"
+	_lv_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lv_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lv_lbl.size = lv_box.size
+	_lv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_lv_lbl, maxi(8, int(10 * ui_s)), _Theme.INK, false, 0, _Theme.INK, true)
+	lv_box.add_child(_lv_lbl)
+
+	# Shop keycap [B] on portrait bottom-right
+	_attach_keycap(_gear_face, "B")
+
+	# Right side: Name/Coins/KD + HP/Chakra/Ougi bars
+	var rx: float = 104.0 * ui_s
+	var rw: float = card_w - rx - 14.0 * ui_s
+
+	_hero_name_lbl = Label.new()
+	_hero_name_lbl.text = "SHINOBI"
+	_hero_name_lbl.position = Vector2(rx, 11.0 * ui_s)
+	_hero_name_lbl.size = Vector2(rw * 0.44, 22.0 * ui_s)
+	_hero_name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hero_name_lbl.clip_text = true
+	_hero_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_hero_name_lbl, maxi(9, int(14 * ui_s)), _Theme.PAPER, true, 0, _Theme.INK)
+	card.add_child(_hero_name_lbl)
+
+	# Coins pill
+	var coin_pill := ColorRect.new()
+	coin_pill.color = _Theme.OCHRE
+	coin_pill.position = Vector2(rx + rw * 0.44, 13.0 * ui_s)
+	coin_pill.size = Vector2(rw * 0.30, 19.0 * ui_s)
+	coin_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(coin_pill)
+
+	_coin_label = Label.new()
+	_coin_label.text = "0 G"
+	_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_coin_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_coin_label.size = coin_pill.size
+	_coin_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_coin_label, maxi(8, int(11 * ui_s)), _Theme.INK, false, 0, _Theme.INK, true)
+	coin_pill.add_child(_coin_label)
+
+	# K/D pill
+	var kd_pill := ColorRect.new()
+	kd_pill.color = _Theme.CHARCOAL
+	kd_pill.position = Vector2(rx + rw * 0.76, 13.0 * ui_s)
+	kd_pill.size = Vector2(rw * 0.24, 19.0 * ui_s)
+	kd_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(kd_pill)
+
+	_kill_label = Label.new()
+	_kill_label.text = "0"
+	_kill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_kill_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_kill_label.position = Vector2(0.0, 0.0)
+	_kill_label.size = Vector2(kd_pill.size.x * 0.42, kd_pill.size.y)
+	_kill_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_kill_label, maxi(8, int(10 * ui_s)), _Theme.PAPER, false, 0, _Theme.INK, true)
+	kd_pill.add_child(_kill_label)
+
+	var sep_kd := Label.new()
+	sep_kd.text = "/"
+	sep_kd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sep_kd.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sep_kd.position = Vector2(kd_pill.size.x * 0.42, 0.0)
+	sep_kd.size = Vector2(kd_pill.size.x * 0.16, kd_pill.size.y)
+	sep_kd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(sep_kd, maxi(8, int(10 * ui_s)), _Theme.OCHRE, false, 0, _Theme.INK, true)
+	kd_pill.add_child(sep_kd)
+
+	_dead_label = Label.new()
+	_dead_label.text = "0"
+	_dead_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_dead_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_dead_label.position = Vector2(kd_pill.size.x * 0.58, 0.0)
+	_dead_label.size = Vector2(kd_pill.size.x * 0.42, kd_pill.size.y)
+	_dead_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_dead_label, maxi(8, int(10 * ui_s)), _Theme.VERMILION, false, 0, _Theme.INK, true)
+	kd_pill.add_child(_dead_label)
+
+	# 1. Delayed HP Bar
+	var hp_h: float = 21.0 * ui_s
+	var hp_bg := ColorRect.new()
+	hp_bg.color = _Theme.CHARCOAL
+	hp_bg.position = Vector2(rx, 37.0 * ui_s)
+	hp_bg.size = Vector2(rw, hp_h)
+	hp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(hp_bg)
+
+	_hp_bar_max_w = maxf(8.0, rw - 4.0)
+	_hp_delay_fill = ColorRect.new()
+	_hp_delay_fill.color = _Theme.PAPER
+	_hp_delay_fill.position = Vector2(2.0, 2.0)
+	_hp_delay_fill.size = Vector2(_hp_bar_max_w, maxf(2.0, hp_h - 4.0))
+	_hp_delay_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_bg.add_child(_hp_delay_fill)
+
+	_hp_bar_fill = ColorRect.new()
+	_hp_bar_fill.color = HP_GREEN
+	_hp_bar_fill.position = Vector2(2.0, 2.0)
+	_hp_bar_fill.size = Vector2(_hp_bar_max_w, maxf(2.0, hp_h - 4.0))
+	_hp_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_bg.add_child(_hp_bar_fill)
+
+	_hp_label = Label.new()
+	_hp_label.text = "0 / 0"
+	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hp_label.size = hp_bg.size
+	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_hp_label, maxi(8, int(11 * ui_s)), _Theme.PAPER, false, maxi(1, int(2 * ui_s)), _Theme.INK, true)
+	hp_bg.add_child(_hp_label)
+
+	# 2. Chakra Bar (#1E88E5)
+	var ck_h: float = 16.0 * ui_s
+	_chakra_track = ColorRect.new()
+	_chakra_track.color = _Theme.CHARCOAL
+	_chakra_track.position = Vector2(rx, 61.0 * ui_s)
+	_chakra_track.size = Vector2(rw, ck_h)
+	_chakra_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_chakra_track)
+
+	_chakra_bar_max_w = maxf(8.0, rw - 4.0)
+	_chakra_bar_fill = ColorRect.new()
+	_chakra_bar_fill.color = CHAKRA_BLUE
+	_chakra_bar_fill.position = Vector2(2.0, 2.0)
+	_chakra_bar_fill.size = Vector2(_chakra_bar_max_w, maxf(2.0, ck_h - 4.0))
+	_chakra_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chakra_track.add_child(_chakra_bar_fill)
+
+	_chakra_label = Label.new()
+	_chakra_label.text = "CKR 100 / 100"
+	_chakra_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chakra_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_chakra_label.size = _chakra_track.size
+	_chakra_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_chakra_label, maxi(7, int(9 * ui_s)), _Theme.PAPER, false, maxi(1, int(2 * ui_s)), _Theme.INK, true)
+	_chakra_track.add_child(_chakra_label)
+
+	# 3. Ougi / Spirit Gauge (#F2A900) + EXP readout
+	var og_w: float = rw - 58.0 * ui_s
+	var og_h: float = 12.0 * ui_s
+	var og_bg := ColorRect.new()
+	og_bg.color = _Theme.CHARCOAL
+	og_bg.position = Vector2(rx, 81.0 * ui_s)
+	og_bg.size = Vector2(og_w, og_h)
+	og_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(og_bg)
+
+	_ougi_bar_max_w = maxf(6.0, og_w - 4.0)
+	_ougi_bar_fill = ColorRect.new()
+	_ougi_bar_fill.color = _Theme.OCHRE
+	_ougi_bar_fill.position = Vector2(2.0, 2.0)
+	_ougi_bar_fill.size = Vector2(0.0, maxf(2.0, og_h - 4.0))
+	_ougi_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	og_bg.add_child(_ougi_bar_fill)
+
+	_ougi_ready_lbl = Label.new()
+	_ougi_ready_lbl.text = "OUGI"
+	_ougi_ready_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ougi_ready_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_ougi_ready_lbl.size = og_bg.size
+	_ougi_ready_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_ougi_ready_lbl, maxi(6, int(8 * ui_s)), _Theme.PAPER, false, 1, _Theme.INK, true)
+	og_bg.add_child(_ougi_ready_lbl)
+
+	_exp_label = Label.new()
+	_exp_label.text = "EXP 0%"
+	_exp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_exp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_exp_label.position = Vector2(rx + og_w + 4.0 * ui_s, 79.0 * ui_s)
+	_exp_label.size = Vector2(54.0 * ui_s, 16.0 * ui_s)
+	_exp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_exp_label, maxi(7, int(9 * ui_s)), _Theme.OCHRE, false, 0, _Theme.INK, true)
+	card.add_child(_exp_label)
+
+	# 3 Equipped Gear Slots cleanly beneath Status Card
+	var slot_sz: float = 42.0 * ui_s
+	var slot_gap: float = 8.0 * ui_s
+	var slot_y: float = 12.0 * ui_s + card_h + 10.0 * ui_s
+	for i in GEAR_SLOT_IDS.size():
+		_add_gear_bg_slot(str(GEAR_SLOT_IDS[i]), 16.0 * ui_s + float(i) * (slot_sz + slot_gap), slot_y, slot_sz)
+
+	_sync_gear_face()
+
+# ---------------------------------------------------------------------------
+# Top-Center Score, Timer & Pause Banner
+# ---------------------------------------------------------------------------
+
+func _build_score_banner(vp: Vector2) -> void:
+	var bw: float = 290.0 * ui_s
+	var bh: float = 46.0 * ui_s
+	var bx: float = (vp.x - bw) * 0.5
+	var by: float = 10.0 * ui_s
+
+	var banner := Panel.new()
+	banner.name = "ScoreBanner"
+	banner.position = Vector2(bx, by)
+	banner.size = Vector2(bw, bh)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.z_index = 120
+	banner.add_theme_stylebox_override("panel", _Theme.make_box(
+		_Theme.INK, _Theme.INK, maxi(2, int(3 * ui_s)), _Theme.OCHRE, Vector2(4.0, 4.0) * ui_s))
+	_root.add_child(banner)
+
+	var left_bg := ColorRect.new()
+	left_bg.color = CHAKRA_BLUE
+	left_bg.position = Vector2(3.0, 3.0) * ui_s
+	left_bg.size = Vector2(64.0 * ui_s, bh - 6.0 * ui_s)
+	left_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(left_bg)
+
+	_kono_label = Label.new()
+	_kono_label.text = "0"
+	_kono_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_kono_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_kono_label.size = left_bg.size
+	_kono_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_kono_label, maxi(12, int(24 * ui_s)), _Theme.PAPER, true, 1, _Theme.INK)
+	left_bg.add_child(_kono_label)
+
+	var right_bg := ColorRect.new()
+	right_bg.color = _Theme.VERMILION
+	right_bg.position = Vector2(bw - 67.0 * ui_s, 3.0 * ui_s)
+	right_bg.size = Vector2(64.0 * ui_s, bh - 6.0 * ui_s)
+	right_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(right_bg)
+
+	_aka_label = Label.new()
+	_aka_label.text = "0"
+	_aka_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aka_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_aka_label.size = right_bg.size
+	_aka_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_aka_label, maxi(12, int(24 * ui_s)), _Theme.PAPER, true, 1, _Theme.INK)
+	right_bg.add_child(_aka_label)
+
+	_clock = Label.new()
+	_clock.text = "00:00"
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_clock.position = Vector2(67.0 * ui_s, 3.0 * ui_s)
+	_clock.size = Vector2(bw - 134.0 * ui_s, bh - 6.0 * ui_s)
+	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(_clock, maxi(11, int(20 * ui_s)), _Theme.PAPER, false, 0, _Theme.INK, true)
+	banner.add_child(_clock)
+
+	# Compact Pause button right next to score banner
+	var p_btn := Button.new()
+	p_btn.name = "PauseBtn"
+	p_btn.text = "II"
+	p_btn.focus_mode = Control.FOCUS_NONE
+	p_btn.position = Vector2(bx + bw + 12.0 * ui_s, by + 2.0 * ui_s)
+	p_btn.size = Vector2(44.0, 42.0) * ui_s
+	p_btn.z_index = 122
+	p_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	p_btn.add_theme_font_override("font", _Theme.ui_font_heavy())
+	p_btn.add_theme_font_size_override("font_size", maxi(10, int(15 * ui_s)))
+	p_btn.add_theme_color_override("font_color", _Theme.INK)
+	p_btn.add_theme_stylebox_override("normal", _Theme.make_box(_Theme.PAPER, _Theme.INK, 2, _Theme.INK, Vector2(3.0, 3.0)))
+	p_btn.add_theme_stylebox_override("hover", _Theme.make_box(_Theme.OCHRE, _Theme.INK, 2, _Theme.INK, Vector2(3.0, 3.0)))
+	p_btn.add_theme_stylebox_override("pressed", _Theme.make_box(_Theme.VERMILION, _Theme.INK, 2, _Theme.INK, Vector2(1.0, 1.0)))
+	p_btn.pressed.connect(_on_pause_pressed)
+	_root.add_child(p_btn)
+	_attach_keycap(p_btn, "ESC")
+
+# ---------------------------------------------------------------------------
+# Action Buttons, Gear Slots & Auto Keycaps
+# ---------------------------------------------------------------------------
 
 func _build_buttons() -> void:
 	var cx := design_w * 0.5
@@ -280,28 +616,12 @@ func _build_buttons() -> void:
 	_add_gear_slot("gear00", 0, "item3.png", 164, 95)
 	_add_gear_slot("gear03", 3, "item4.png", 208, 95)
 
-func _build_gear_ui() -> void:
-	_gear_face = TextureButton.new()
-	_gear_face.name = "gear_face"
-	_gear_face.texture_normal = UiAtlas.texture(UI, "Kakashi_avator.png")
-	_gear_face.ignore_texture_size = true
-	_gear_face.stretch_mode = TextureButton.STRETCH_SCALE
-	_gear_face.size = Vector2(100, 88) * scale_s
-	_gear_face.position = _tl(0.0, DESIGN_H - 88.0, 100.0, 88.0)
-	_gear_face.z_index = 100
-	_gear_face.pressed.connect(_on_gear_face)
-	_root.add_child(_gear_face)
-	_face_unit = ""
-	_sync_gear_face()
-
-	for slot in GEAR_BG_SLOTS:
-		_add_gear_bg_slot(str(slot["id"]), float(slot["x"]), float(slot["y"]))
-
 func set_player(hero: BattleCharacter) -> void:
 	if hero == null or not is_instance_valid(hero):
 		return
 	player = hero
 	_face_unit = ""
+	_hp_delay_ratio = float(hero.hp) / maxf(1.0, float(hero.max_hp))
 	_sync_gear_face()
 
 func _sync_gear_face() -> void:
@@ -317,11 +637,6 @@ func _sync_gear_face() -> void:
 	_face_unit = av_name
 	_gear_face.texture_normal = tex
 	_refresh_action_icons()
-	var face_size := UiAtlas.size(UI, frame)
-	if face_size == Vector2.ZERO:
-		face_size = Vector2(100, 88)
-	_gear_face.size = face_size * scale_s
-	_gear_face.position = _tl(0.0, DESIGN_H - face_size.y, face_size.x, face_size.y)
 
 func _refresh_action_icons() -> void:
 	var slots := {"skill1": 1, "skill2": 2, "skill3": 3, "ougi1": 4, "ougi2": 5}
@@ -332,20 +647,20 @@ func _refresh_action_icons() -> void:
 		var node: TextureButton = e["node"]
 		node.texture_normal = UiAtlas.texture(UI, _skill_frame(slots[id]))
 
-func _add_gear_bg_slot(id: String, x: float, y: float) -> void:
-	var frame_size := UiAtlas.size(UI, "gearbg.png")
-	if frame_size == Vector2.ZERO:
-		frame_size = Vector2(36, 36)
+func _add_gear_bg_slot(id: String, x: float, y: float, slot_sz: float) -> void:
 	var btn := TextureButton.new()
 	btn.name = id
-	btn.texture_normal = UiAtlas.texture(UI, "gearbg.png")
-	btn.ignore_texture_size = true
-	btn.stretch_mode = TextureButton.STRETCH_SCALE
-	btn.size = frame_size * scale_s
-	btn.position = _tl(x, y, frame_size.x, frame_size.y)
-	btn.z_index = 200
+	btn.position = Vector2(x, y)
+	btn.size = Vector2(slot_sz, slot_sz)
+	btn.z_index = 120
 	btn.pressed.connect(_on_gear_slot.bind(id))
 	_root.add_child(btn)
+
+	var frame_bg := Panel.new()
+	frame_bg.size = btn.size
+	frame_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame_bg.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 2, _Theme.INK, Vector2(2.0, 2.0)))
+	btn.add_child(frame_bg)
 
 	var cd := TextureProgressBar.new()
 	var freeze_tex := UiAtlas.texture(UI, "gear_freeze.png")
@@ -359,22 +674,22 @@ func _add_gear_bg_slot(id: String, x: float, y: float) -> void:
 	cd.size = freeze_size
 	cd.scale = Vector2(btn.size.x / freeze_size.x, btn.size.y / freeze_size.y)
 	cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cd.z_index = 201
+	cd.z_index = 2
 	btn.add_child(cd)
 
 	var plus := Sprite2D.new()
 	plus.texture = UiAtlas.texture(UI, "gearsign.png")
 	plus.centered = true
 	plus.position = btn.size * 0.5
-	plus.scale = Vector2(scale_s, scale_s)
-	plus.z_index = 202
+	plus.scale = Vector2(ui_s, ui_s) * 0.85
+	plus.z_index = 3
 	btn.add_child(plus)
 
 	var icon := Sprite2D.new()
 	icon.centered = true
 	icon.position = btn.size * 0.5
-	icon.scale = Vector2(scale_s, scale_s) * 0.85
-	icon.z_index = 203
+	icon.scale = Vector2(ui_s, ui_s) * 0.92
+	icon.z_index = 4
 	icon.visible = false
 	btn.add_child(icon)
 
@@ -466,6 +781,34 @@ func _button(id: String, frame: String, cx: float, cy: float, size: int, bscale:
 		lbl.z_index = 102
 		b.add_child(lbl)
 		entry["label"] = lbl
+
+	# Chakra cost badge for Skill 1-3 (attached as child so it moves with LayoutEditor)
+	if id in ["skill1", "skill2", "skill3"]:
+		var cost_box := ColorRect.new()
+		cost_box.color = CHAKRA_BLUE
+		cost_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		cost_box.offset_left = -24.0 * ui_s
+		cost_box.offset_right = 2.0 * ui_s
+		cost_box.offset_top = -4.0 * ui_s
+		cost_box.offset_bottom = 13.0 * ui_s
+		cost_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cost_box.z_index = 104
+		b.add_child(cost_box)
+
+		var cost_lbl := Label.new()
+		cost_lbl.text = ""
+		cost_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cost_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(cost_lbl, maxi(7, int(9 * ui_s)), _Theme.PAPER, false, 1, _Theme.INK, true)
+		cost_box.add_child(cost_lbl)
+		_cost_badges[id] = {"box": cost_box, "label": cost_lbl, "idx": int(id.substr(5))}
+
+	# Auto keycap prompt badge (child of button -> follows LayoutEditor drag/scale)
+	if KEYCAP_MAP.has(id):
+		_attach_keycap(b, str(KEYCAP_MAP[id]))
+
 	_buttons[id] = entry
 	_movable[id] = {"node": b, "default": Vector2(cx, cy)}
 	if id == "attack":
@@ -473,6 +816,45 @@ func _button(id: String, frame: String, cx: float, cy: float, size: int, bscale:
 		b.button_up.connect(_on_attack_up)
 	else:
 		b.pressed.connect(_on_button_pressed.bind(id))
+
+func _attach_keycap(parent: Control, key_text: String) -> void:
+	var cap := PanelContainer.new()
+	cap.name = "Keycap_" + key_text
+	var sb := _Theme.make_box(_Theme.INK, _Theme.PAPER, 1, _Theme.INK, Vector2.ZERO)
+	sb.content_margin_left = 4.0 * ui_s
+	sb.content_margin_right = 4.0 * ui_s
+	sb.content_margin_top = 0.0
+	sb.content_margin_bottom = 0.0
+	cap.add_theme_stylebox_override("panel", sb)
+	cap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	var cw: float = (28.0 if key_text.length() > 1 else 20.0) * ui_s
+	var ch: float = 17.0 * ui_s
+	cap.offset_left = -cw + 3.0 * ui_s
+	cap.offset_right = 3.0 * ui_s
+	cap.offset_top = -ch + 3.0 * ui_s
+	cap.offset_bottom = 3.0 * ui_s
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.z_index = 106
+	cap.visible = _show_keycaps
+
+	var lbl := Label.new()
+	lbl.text = key_text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(lbl, maxi(7, int(9 * ui_s)), _Theme.PAPER, false, 0, _Theme.INK, true)
+	cap.add_child(lbl)
+
+	parent.add_child(cap)
+	_keycaps.append(cap)
+
+func _set_keycaps_visible(on: bool) -> void:
+	if _show_keycaps == on:
+		return
+	_show_keycaps = on
+	for k in _keycaps:
+		if is_instance_valid(k):
+			k.visible = on
 
 func _add_lock_label(id: String, text: String) -> Label:
 	var e: Dictionary = _buttons.get(id, {})
@@ -528,6 +910,25 @@ func mark_tower_destroyed(tower: BattleCharacter) -> void:
 func report_kill(slayer_name: String, dead_name: String, kill_num: int, is_tower: bool) -> void:
 	_kill_feed.report(slayer_name, dead_name, kill_num, is_tower)
 
+func register_player_hit() -> void:
+	if _combo != null:
+		_combo.register_hit()
+
+func flash_no_chakra() -> void:
+	if not is_instance_valid(_chakra_track):
+		return
+	if _chakra_flash_tw != null and _chakra_flash_tw.is_valid():
+		_chakra_flash_tw.kill()
+	_chakra_track.color = _Theme.VERMILION
+	_chakra_bar_fill.color = _Theme.PAPER
+	_chakra_flash_tw = create_tween()
+	_chakra_flash_tw.tween_interval(0.12)
+	_chakra_flash_tw.tween_callback(func() -> void:
+		if is_instance_valid(_chakra_track):
+			_chakra_track.color = _Theme.CHARCOAL
+		if is_instance_valid(_chakra_bar_fill):
+			_chakra_bar_fill.color = CHAKRA_BLUE)
+
 func _build_pause() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	_pause_label = Label.new()
@@ -542,6 +943,18 @@ func _build_pause() -> void:
 	_pause_label.visible = false
 	_pause_label.z_index = 4096
 	_root.add_child(_pause_label)
+
+# ---------------------------------------------------------------------------
+# Input & Joystick Handlers
+# ---------------------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		_set_keycaps_visible(true)
+	elif event is InputEventMouseButton and event.device != -1:
+		_set_keycaps_visible(true)
+	elif event is InputEventScreenTouch and (OS.has_feature("mobile") or event.device >= 0):
+		_set_keycaps_visible(false)
 
 func _on_joy_input(event: InputEvent) -> void:
 	var origin := _joy_region.position
@@ -654,6 +1067,10 @@ func _open_shop() -> void:
 func refresh_gears() -> void:
 	_update_gear_buttons()
 
+# ---------------------------------------------------------------------------
+# HudLayout / LayoutEditor Public Contract (DO NOT BREAK)
+# ---------------------------------------------------------------------------
+
 func set_button_scale(value: float) -> void:
 	HudLayout.set_button_scale(value)
 	_suppress_opening = true
@@ -707,6 +1124,10 @@ func set_layout_center_px(id: String, pos: Vector2) -> void:
 		return
 	(node as Control).position = pos - (node as Control).size * 0.5
 
+# ---------------------------------------------------------------------------
+# Gear, Pause & Process Sync
+# ---------------------------------------------------------------------------
+
 func _update_gear_buttons() -> void:
 	if not is_instance_valid(player):
 		return
@@ -732,7 +1153,7 @@ func _update_gear_buttons() -> void:
 		cd.visible = has_gear
 		if has_gear:
 			if gear_type != prev_gear:
-				icon.texture = UiAtlas.texture("Gears", "gear_%02d.png" % gear_type)
+				icon.texture = GearShop.gear_icon(gear_type)
 			cd.value = clampf(float(player._gear_cd.get(gear_type, 0.0)) / 15.0, 0.0, 1.0) * 100.0
 		else:
 			cd.value = 0.0
@@ -782,10 +1203,30 @@ func _on_resume() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
+		if _shop != null and is_instance_valid(_shop) and _shop.is_open():
+			return
 		if _pause_layer != null and is_instance_valid(_pause_layer):
 			return
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if not _paused and is_instance_valid(player) and player.gear_enabled:
+			match event.keycode:
+				KEY_B:
+					if _shop != null and is_instance_valid(_shop) and _shop.is_open():
+						_shop.close()
+					else:
+						_open_shop()
+					get_viewport().set_input_as_handled()
+				KEY_1:
+					player.use_gear(6)
+					get_viewport().set_input_as_handled()
+				KEY_2:
+					player.use_gear(0)
+					get_viewport().set_input_as_handled()
+				KEY_3:
+					player.use_gear(3)
+					get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -798,9 +1239,9 @@ func _process(delta: float) -> void:
 		_action_form = form
 		_refresh_action_icons()
 	var no_cd: bool = player.cooldown_bypass()
-	_sync_button("skill1", player._cd[1], player._cd_max[1], player._can[1])
-	_sync_button("skill2", player._cd[2], player._cd_max[2], player._can[2])
-	_sync_button("skill3", player._cd[3], player._cd_max[3], player._can[3])
+	_sync_button("skill1", player._cd[1], player._cd_max[1], player._can[1], player.has_enough_chakra(1))
+	_sync_button("skill2", player._cd[2], player._cd_max[2], player._can[2], player.has_enough_chakra(2))
+	_sync_button("skill3", player._cd[3], player._cd_max[3], player._can[3], player.has_enough_chakra(3))
 	var kankuro_ougi1_lock: bool = player.unit_name == "Kankuro" and player._has_mon("Sanshouuo")
 	var kankuro_ougi2_lock: bool = player.unit_name == "Kankuro" and player._has_mon("Saso")
 	var ougi2_auto: bool = BattleOverrides.ougi2_is_auto(player.unit_name)
@@ -809,8 +1250,9 @@ func _process(delta: float) -> void:
 	_sync_button("item", player._item_cd, 3.0, player._can_item)
 	_update_gear_buttons()
 	_sync_ougi_locks(no_cd, kankuro_ougi1_lock, kankuro_ougi2_lock, ougi2_auto)
-	_sync_status_labels()
+	_sync_status_labels(delta)
 	_minimap.tick(delta)
+	_combo.tick(delta)
 
 func _sync_ougi_locks(no_cd: bool, k1_lock: bool, k2_lock: bool, ougi2_auto: bool) -> void:
 	var lock1: Label = _ougi_lock.get("ougi1")
@@ -840,40 +1282,113 @@ func _sync_ougi_locks(no_cd: bool, k1_lock: bool, k2_lock: bool, ougi2_auto: boo
 		if lock2.visible != v2:
 			lock2.visible = v2
 
-func _sync_status_labels() -> void:
-	if player.hp != _last_hp:
+func _sync_status_labels(delta: float) -> void:
+	# Hero Name & Level
+	var h_name: String = player.unit_name.to_upper()
+	if h_name != _last_hero_name:
+		_last_hero_name = h_name
+		if is_instance_valid(_hero_name_lbl):
+			_hero_name_lbl.text = h_name
+	if player.level != _last_lv:
+		_last_lv = player.level
+		if is_instance_valid(_lv_lbl):
+			_lv_lbl.text = "LV %d" % _last_lv
+
+	# HP Bar + smooth delayed damage trail
+	var hp_ratio: float = clampf(float(player.hp) / maxf(1.0, float(player.max_hp)), 0.0, 1.0)
+	if player.hp != _last_hp or player.max_hp != _last_max_hp:
 		_last_hp = player.hp
-		_hp_label.text = str(_last_hp)
-	var exp_text := "MAX" if player.level >= BattleCharacter.MAX_LEVEL else "%d%%" % int(fmod(float(player.experience), 500.0) / 500.0 * 100.0)
+		_last_max_hp = player.max_hp
+		if is_instance_valid(_hp_label):
+			_hp_label.text = "%d / %d" % [_last_hp, _last_max_hp]
+		if is_instance_valid(_hp_bar_fill):
+			_hp_bar_fill.size.x = maxf(0.0, _hp_bar_max_w * hp_ratio)
+			_hp_bar_fill.color = _Theme.VERMILION if hp_ratio < 0.28 else (_Theme.OCHRE if hp_ratio < 0.55 else HP_GREEN)
+	if hp_ratio > _hp_delay_ratio:
+		_hp_delay_ratio = hp_ratio
+	elif _hp_delay_ratio > hp_ratio:
+		_hp_delay_ratio = lerpf(_hp_delay_ratio, hp_ratio, clampf(delta * 3.8, 0.0, 1.0))
+		if absf(_hp_delay_ratio - hp_ratio) < 0.002:
+			_hp_delay_ratio = hp_ratio
+	if is_instance_valid(_hp_delay_fill):
+		_hp_delay_fill.size.x = maxf(0.0, _hp_bar_max_w * _hp_delay_ratio)
+
+	# EXP
+	var exp_text := "MAX" if player.level >= BattleCharacter.MAX_LEVEL else "EXP %d%%" % int(fmod(float(player.experience), 500.0) / 500.0 * 100.0)
 	if exp_text != _last_exp_text:
 		_last_exp_text = exp_text
-		_exp_label.text = exp_text
+		if is_instance_valid(_exp_label):
+			_exp_label.text = exp_text
+
+	# Coins
 	if player.coin != _last_coin:
 		_last_coin = player.coin
-		_coin_label.text = str(_last_coin)
+		if is_instance_valid(_coin_label):
+			_coin_label.text = "%d G" % _last_coin
+
+	# Chakra Bar
+	if is_instance_valid(_chakra_bar_fill) and is_instance_valid(_chakra_label):
+		var c_cur: int = int(round(player.chakra))
+		var c_max: int = maxi(1, int(round(player.max_chakra)))
+		var c_txt: String = "CKR %d / %d" % [c_cur, c_max]
+		if c_txt != _last_chakra_text:
+			_last_chakra_text = c_txt
+			_chakra_label.text = c_txt
+			_chakra_bar_fill.size.x = maxf(0.0, _chakra_bar_max_w * clampf(player.chakra / maxf(1.0, player.max_chakra), 0.0, 1.0))
+
+	# Ougi Spirit Bar
+	if player.ckr != _last_ougi_ckr:
+		_last_ougi_ckr = player.ckr
+		var ougi_ratio: float = clampf(float(player.ckr) / 15000.0, 0.0, 1.0)
+		var ougi_ready: bool = player.ckr >= 15000 and player.ougi1_unlocked
+		if is_instance_valid(_ougi_bar_fill):
+			_ougi_bar_fill.size.x = maxf(0.0, _ougi_bar_max_w * ougi_ratio)
+			_ougi_bar_fill.color = _Theme.VERMILION if ougi_ready else _Theme.OCHRE
+		if is_instance_valid(_ougi_ready_lbl):
+			_ougi_ready_lbl.text = "OUGI READY" if ougi_ready else "OUGI %d%%" % int(round(ougi_ratio * 100.0))
+
+	# K / D & Scores & Timer
 	if player.kill_num != _last_kill:
 		_last_kill = player.kill_num
-		_kill_label.text = str(_last_kill)
+		if is_instance_valid(_kill_label):
+			_kill_label.text = str(_last_kill)
 	if player.dead_num != _last_dead:
 		_last_dead = player.dead_num
-		_dead_label.text = str(_last_dead)
+		if is_instance_valid(_dead_label):
+			_dead_label.text = str(_last_dead)
 	var kono := _team_score(player.team)
 	if kono != _last_kono:
 		_last_kono = kono
-		_kono_label.text = str(kono)
+		if is_instance_valid(_kono_label):
+			_kono_label.text = str(kono)
 	var aka := _team_score(3 - player.team)
 	if aka != _last_aka:
 		_last_aka = aka
-		_aka_label.text = str(aka)
+		if is_instance_valid(_aka_label):
+			_aka_label.text = str(aka)
 	var clock_text := _format_time()
 	if clock_text != _last_clock:
 		_last_clock = clock_text
-		_clock.text = clock_text
+		if is_instance_valid(_clock):
+			_clock.text = clock_text
 
-func _sync_button(id: String, remaining: float, maxv: float, _ready_flag: bool) -> void:
+func _sync_button(id: String, remaining: float, maxv: float, _ready_flag: bool, has_chakra: bool = true) -> void:
 	var e: Dictionary = _buttons.get(id, {})
 	if e.is_empty() or e.cd == null:
 		return
+	var btn_node: Control = e.get("node") as Control
+	var low_ckr: bool = (not has_chakra) and remaining <= 0.05
+	if btn_node != null:
+		btn_node.modulate = Color(0.45, 0.65, 0.92, 0.78) if low_ckr else Color.WHITE
+	if _cost_badges.has(id):
+		var cb: Dictionary = _cost_badges[id]
+		var box: ColorRect = cb["box"]
+		var lbl: Label = cb["label"]
+		var cost: int = int(round(player.skill_chakra_cost(int(cb["idx"]))))
+		var c_str: String = str(cost)
+		if lbl.text != c_str:
+			lbl.text = c_str
+		box.color = _Theme.VERMILION if low_ckr else CHAKRA_BLUE
 	if maxv <= 0.0:
 		e.cd.value = 0.0
 		_set_cd_label(e, 0.0)

@@ -68,6 +68,7 @@ var cheats := 0
 
 var training_mode := false
 var training_no_cd := false
+var training_inf_chakra := false
 var training_speed := false
 var training_dummy_attack := false
 
@@ -125,6 +126,7 @@ func _apply_config() -> void:
 		hardcore = false
 		hardcore_music = false
 		training_no_cd = false
+		training_inf_chakra = false
 		training_speed = false
 		training_dummy_attack = false
 	respawn_seconds = float(_mode.get("respawn_seconds", respawn_seconds))
@@ -137,6 +139,9 @@ func _apply_config() -> void:
 func set_training_no_cd(on: bool) -> void:
 	training_no_cd = on
 
+func set_training_inf_chakra(on: bool) -> void:
+	training_inf_chakra = on
+
 func set_training_speed(on: bool) -> void:
 	training_speed = on
 	for hero in _heroes:
@@ -148,6 +153,11 @@ func training_full_ckr() -> void:
 		return
 	player.ckr = 45000
 	player.ckr2 = 50000
+	player.chakra = player.max_chakra
+	player.chakra_changed.emit(player.chakra, player.max_chakra)
+
+func spawn_status_text(pos: Vector2, text: String, color: Color) -> void:
+	_vfx.spawn_status_text(pos, text, color)
 
 func training_max_level() -> void:
 	if not is_instance_valid(player):
@@ -183,6 +193,8 @@ func training_heal_reset() -> void:
 		unit._break_stick()
 		unit.catch_one = false
 		unit.set_hp(unit.max_hp)
+		unit.chakra = unit.max_chakra
+		unit.chakra_changed.emit(unit.chakra, unit.max_chakra)
 		unit._spawn_effect("hp_restore")
 	if is_instance_valid(enemy):
 		enemy.ai_enabled = training_dummy_attack
@@ -502,8 +514,10 @@ func _on_tower_died(tower: BattleCharacter) -> void:
 		var s: BattleCharacter = tower.slayer
 		if is_instance_valid(s.master_unit):
 			s = s.master_unit
-		if is_instance_valid(s) and s.role != "Frog" and hud != null:
-			hud.report_kill(s.unit_name, "Tower", s.kill_num, true)
+		if is_instance_valid(s) and s.role != "Frog":
+			s.tower_kills += 1
+			if hud != null:
+				hud.report_kill(s.unit_name, "Tower", s.kill_num, true)
 	if hud != null:
 		hud.mark_tower_destroyed(tower)
 	_towers[tower.team].erase(tower)
@@ -548,6 +562,8 @@ func _end_match(winner_team: int) -> void:
 		"hardcore": is_hardcore,
 		"difficulty": difficulty,
 		"has_difficulty": has_diff,
+		"mode_id": mode_id,
+		"coin_mult": coin_mult,
 		"player": player,
 		"heroes": _heroes,
 		"player_team": _player_team,

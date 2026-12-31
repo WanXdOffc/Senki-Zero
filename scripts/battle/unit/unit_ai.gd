@@ -113,6 +113,38 @@ func mon_find_target(role_list: Array) -> Node2D:
 			best_d = d
 	return best
 
+func can_cast_skill(idx: int) -> bool:
+	return bool(u._can[idx]) and bool(u.has_enough_chakra(idx))
+
+func ai_handle_low_chakra(delta: float) -> bool:
+	if str(u.role) != "Hero" or bool(u.chakra_bypass()):
+		return false
+	var ratio: float = float(u.chakra) / maxf(1.0, float(u.max_chakra))
+	if ratio >= 0.20:
+		return false
+	var tgt: Node2D = _valid_node(u.main_target)
+	if tgt == null or bool(tgt.is_dead):
+		return false
+	if bool(u._can_item) and int(u.coin) >= 50:
+		var hp_ratio: float = float(u.hp) / maxf(1.0, float(u.max_hp))
+		if hp_ratio < 0.85 or bool(u._diff_bool("ai_smart_kite", false)):
+			u.use_item()
+			return true
+	var sp: Vector2 = distance_to_target()
+	var can_any: bool = can_cast_skill(1) or can_cast_skill(2) or can_cast_skill(3)
+	if bool(u._diff_bool("ai_smart_kite", false)) and not can_any:
+		var hp_ratio: float = float(u.hp) / maxf(1.0, float(u.max_hp))
+		if hp_ratio < 0.60 and absf(sp.x) > 110.0:
+			if step_back2(delta):
+				return true
+	if absf(sp.x) > 36.0 or absf(sp.y) > 28.0:
+		face_towards(sp)
+		u._move_towards(sp.normalized(), delta)
+		return true
+	face_towards(sp)
+	u.start_attack(0)
+	return true
+
 func perform_ai(delta: float) -> void:
 	if bool(u.is_guardian()):
 		BattleOverrides.guardian_perform(u, delta)
@@ -154,6 +186,9 @@ func perform_ai(delta: float) -> void:
 		if cur_tgt != null and bool(u._diff_bool("ai_smart_kite", false)) and ai_try_smart_kite(delta):
 			return
 		cur_tgt = _valid_node(u.main_target)
+		if cur_tgt != null and ai_handle_low_chakra(delta):
+			return
+		cur_tgt = _valid_node(u.main_target)
 		if cur_tgt != null and bool(u._diff_bool("ai_y_align", false)) and ai_try_y_align(delta):
 			return
 		var handled: int = BattleOverrides.hero_priority(u, distance_to_target(), delta)
@@ -179,7 +214,7 @@ func perform_ai(delta: float) -> void:
 			return
 		if bool(u.is_free()):
 			face_towards(sp)
-			if bool(u._can[2]) and str(fb_tgt.role) == "Frog" and bool(u.is_base_danger):
+			if can_cast_skill(2) and str(fb_tgt.role) == "Frog" and bool(u.is_base_danger):
 				u.cast_skill(2)
 			else:
 				u.start_attack(0)
@@ -239,15 +274,15 @@ func ai_try_combo_chain() -> bool:
 		face_towards(sp)
 		u.cast_ougi(2)
 		return true
-	if bool(u._can[2]) and tdef < 5000 and absf(sp.x) <= 96.0:
+	if can_cast_skill(2) and tdef < 5000 and absf(sp.x) <= 96.0:
 		face_towards(sp)
 		u.cast_skill(2)
 		return true
-	if int(u.level) >= 2 and bool(u._can[1]) and absf(sp.x) <= 96.0:
+	if int(u.level) >= 2 and can_cast_skill(1) and absf(sp.x) <= 96.0:
 		face_towards(sp)
 		u.cast_skill(1)
 		return true
-	if bool(u._can[3]) and tdef < 5000 and not bool(tgt.is_armored) and not bool(u.is_taunt):
+	if can_cast_skill(3) and tdef < 5000 and not bool(tgt.is_armored) and not bool(u.is_taunt):
 		face_towards(sp)
 		u.cast_skill(3)
 		return true
@@ -257,7 +292,7 @@ func ai_try_smart_kite(delta: float) -> bool:
 	var tgt: Node2D = _valid_node(u.main_target)
 	if tgt == null or bool(tgt.is_dead) or str(tgt.role) != "Hero":
 		return false
-	if bool(u._can[1]) or bool(u._can[2]) or bool(u._can[3]):
+	if can_cast_skill(1) or can_cast_skill(2) or can_cast_skill(3):
 		return false
 	if bool(u.is_healing) or float(u.hp) / maxf(1.0, float(u.max_hp)) >= 0.45:
 		return false
@@ -280,7 +315,7 @@ func ai_try_y_align(delta: float) -> bool:
 	var tgt: Node2D = _valid_node(u.main_target)
 	if tgt == null or bool(tgt.is_dead):
 		return false
-	if not (bool(u._can[1]) or bool(u._can[2]) or bool(u._can[3]) or bool(u._can_ougi1) or bool(u._can_ougi2)):
+	if not (can_cast_skill(1) or can_cast_skill(2) or can_cast_skill(3) or bool(u._can_ougi1) or bool(u._can_ougi2)):
 		return false
 	var sp: Vector2 = distance_to_target()
 	if absf(sp.x) > 224.0 or absf(sp.y) <= 28.0:
@@ -356,7 +391,7 @@ func hero_priority(sp: Vector2, delta: float) -> bool:
 		face_towards(sp)
 		u.cast_ougi(2)
 		return true
-	if bool(u._can[2]) and tdef < 5000:
+	if can_cast_skill(2) and tdef < 5000:
 		face_towards(sp)
 		u.cast_skill(2)
 		return true
@@ -377,11 +412,11 @@ func hero_priority(sp: Vector2, delta: float) -> bool:
 		else:
 			u._play_loop(str(u.idle_action))
 		return true
-	if int(u.level) >= 2 and bool(u._can[1]):
+	if int(u.level) >= 2 and can_cast_skill(1):
 		face_towards(sp)
 		u.cast_skill(1)
 		return true
-	if bool(u._can[3]) and tdef < 5000 and not t_armored and not t_sticking and not bool(u.is_taunt):
+	if can_cast_skill(3) and tdef < 5000 and not t_armored and not t_sticking and not bool(u.is_taunt):
 		if absf(sp.x) > 156.0 or absf(sp.y) > 32.0:
 			if bool(u.can_gear00):
 				u.use_gear(0)

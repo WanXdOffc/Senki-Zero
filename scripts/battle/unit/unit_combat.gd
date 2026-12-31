@@ -382,7 +382,16 @@ func apply_damage(attacker: Node2D, override_value: int = -1, effect_override: S
 
 	real = maxi(real, 0)
 	u.set_hp(int(u.hp) - real)
+	if atk_owner != null and str(u.role) != "Bullet":
+		atk_owner.total_damage = int(atk_owner.total_damage) + real
+	if real > 0 and str(u.role) != "Bullet" and bool(attacker.is_player_owned()):
+		var hud_node: Node = BattleContext.hud()
+		if hud_node != null and hud_node.has_method("register_player_hit"):
+			hud_node.call("register_player_hit")
 	apply_hit_ckr(attacker, real)
+	if str(attacker.role) == "Hero" and not bool(attacker.is_dead) and str(u.role) != "Bullet":
+		if int(attacker.state) == St.NATTACK or bool(attacker._is_basic):
+			attacker.restore_chakra(4.0)
 	spawn_damage_text(real, critical, attacker)
 	if str(attacker.role) != "Frog" and str(u.role) != "Frog":
 		spawn_hit_spark(hit_type)
