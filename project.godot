@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 SaveGame="*res://scripts/data/save_game.gd"
+GraphicsManager="*res://scripts/data/graphics_manager.gd"
 AudioManager="*res://scripts/data/audio_manager.gd"
 GameConfig="*res://scripts/ui/game_config.gd"
 ScreenFx="*res://scripts/ui/screen_fx.gd"

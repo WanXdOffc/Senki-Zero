@@ -28,10 +28,16 @@ var settings: Dictionary = {
 	"hud_layout": {},
 	"hud_button_scale": 1.0,
 	"language": "en",
+	"graphics_preset": "hd",
+	"target_fps": 60,
+	"smooth_motion": true,
+	"show_fps": false,
 }
 
 func _ready() -> void:
 	load_game()
+	if not settings.has("graphics_preset") or str(settings["graphics_preset"]) == "":
+		settings["graphics_preset"] = "medium" if OS.has_feature("mobile") else "hd"
 	_ensure_fullscreen_action()
 	_apply_window_settings()
 
@@ -85,6 +91,10 @@ func _defaults() -> void:
 		"hud_layout": {},
 		"hud_button_scale": 1.0,
 		"language": "en",
+		"graphics_preset": "medium" if OS.has_feature("mobile") else "hd",
+		"target_fps": 60,
+		"smooth_motion": true,
+		"show_fps": false,
 	}
 
 func _encode(data: Dictionary) -> String:

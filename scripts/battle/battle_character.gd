@@ -5,6 +5,7 @@ const _UnitAI := preload("res://scripts/battle/unit/unit_ai.gd")
 const _UnitCombat := preload("res://scripts/battle/unit/unit_combat.gd")
 const _UnitStats := preload("res://scripts/battle/unit/unit_stats.gd")
 const _UnitTimeline := preload("res://scripts/battle/unit/unit_timeline.gd")
+const _HIT_FLASH_SHADER := preload("res://assets/shaders/battle/hit_flash.gdshader")
 
 signal health_changed(hp: int, max_hp: int)
 signal chakra_changed(chakra: float, max_chakra: float)
@@ -97,6 +98,10 @@ var max_chakra: float = 100.0
 var chakra_regen_bonus: float = 0.0
 var _no_chakra_sfx_t: float = 0.0
 var _base_fx_t: float = 0.0
+var _flash_mat: ShaderMaterial = null
+var _flash_t: float = 0.0
+var _flash_dur: float = 0.07
+var _afterimage_cd: float = 0.0
 var coin := 50
 var kill_num := 0
 var dead_num := 0
@@ -277,6 +282,8 @@ var _hp_bar: Node2D
 var _hp_fill: Sprite2D
 var _hp_bottom: Sprite2D
 var _shadow: Sprite2D
+static var _shadow_tex: Texture2D = null
+var _shadow_base_scale: float = 1.0
 var _heart_effect: Sprite2D
 var _bamen_effect: Sprite2D
 var _bamen_off := 0.0
@@ -326,6 +333,11 @@ func _ready() -> void:
 		if not sprite.animation_changed.is_connected(_sync_sprite_offset):
 			sprite.animation_changed.connect(_sync_sprite_offset)
 		_sync_sprite_offset()
+		if role in ["Hero", "Clone", "Mon", "Frog", "Tower"] and sprite.material == null:
+			_flash_mat = ShaderMaterial.new()
+			_flash_mat.shader = _HIT_FLASH_SHADER
+			_flash_mat.set_shader_parameter("flash_amount", 0.0)
+			sprite.material = _flash_mat
 
 	_parse_stats()
 	hp = max_hp
@@ -343,6 +355,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_inside_tree():
 		return
+	_tick_visual_juice(delta)
 	_stats.tick_timers(delta)
 	_stats.update_healing_flag()
 	if is_player and not ai_enabled:
@@ -446,6 +459,7 @@ func _process_arc(delta: float) -> void:
 		_on_arc_done()
 
 func _on_arc_done() -> void:
+	trigger_squash_stretch(Vector2(1.10, 0.90))
 	if _arc_kind == "float":
 		_combat.knockdown()
 	elif _arc_kind == "jump":
@@ -454,6 +468,52 @@ func _on_arc_done() -> void:
 		else:
 			state = St.IDLE
 			_play_loop(idle_action)
+
+func trigger_hit_flash(duration: float = 0.07) -> void:
+	if _flash_mat == null:
+		return
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and not bool(gm.get("hit_flash")):
+		return
+	_flash_dur = maxf(0.01, duration)
+	_flash_t = _flash_dur
+	_flash_mat.set_shader_parameter("flash_amount", 0.85)
+
+func trigger_squash_stretch(target_scale: Vector2) -> void:
+	if sprite == null:
+		return
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and not bool(gm.get("squash_stretch")):
+		return
+	sprite.scale = target_scale
+
+func _tick_visual_juice(delta: float) -> void:
+	if _flash_t > 0.0:
+		_flash_t = maxf(0.0, _flash_t - delta)
+		if _flash_mat != null:
+			_flash_mat.set_shader_parameter("flash_amount", (_flash_t / _flash_dur) * 0.85 if _flash_t > 0.0 else 0.0)
+	if sprite != null and sprite.scale != Vector2.ONE:
+		var gm: Node = get_node_or_null("/root/GraphicsManager")
+		if gm != null and not bool(gm.get("squash_stretch")):
+			sprite.scale = Vector2.ONE
+		else:
+			var a: float = 1.0 - exp(-16.0 * delta)
+			sprite.scale = sprite.scale.lerp(Vector2.ONE, a)
+			if sprite.scale.distance_to(Vector2.ONE) < 0.005:
+				sprite.scale = Vector2.ONE
+	if _afterimage_cd > 0.0:
+		_afterimage_cd = maxf(0.0, _afterimage_cd - delta)
+	elif role == "Hero" and not is_dead and is_shown:
+		var gm: Node = get_node_or_null("/root/GraphicsManager")
+		if gm != null and bool(gm.get("afterimage")):
+			var is_fast_move: bool = _move_t > 0.0 and absf(_move_vel.x) >= 180.0
+			var is_ougi_or_jump: bool = state in [St.JUMP, St.OATTACK, St.O2ATTACK]
+			if is_fast_move or is_ougi_or_jump:
+				_afterimage_cd = 0.05
+				var battle: Node = BattleContext.battle()
+				if battle != null and battle.has_method("spawn_afterimage_ghost"):
+					var tint: Color = Color("#F2A900") if state in [St.OATTACK, St.O2ATTACK] else (Color("#1E88E5") if team == 1 else Color("#D92B2B"))
+					battle.call("spawn_afterimage_ghost", self, tint)
 
 func _handle_input(delta: float) -> void:
 	if is_dead:
@@ -1326,24 +1386,75 @@ func _sync_sprite_offset() -> void:
 	var ax := sprite_anchor_x if not sprite.flip_h else 1.0 - sprite_anchor_x
 	sprite.offset = Vector2(-tex.get_width() * ax, -tex.get_height() * (1.0 - sprite_anchor_y))
 
+static func _get_ground_shadow_texture() -> Texture2D:
+	if _shadow_tex != null:
+		return _shadow_tex
+	var w := 56
+	var h := 18
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var cx := float(w - 1) * 0.5
+	var cy := float(h - 1) * 0.5
+	for y in range(h):
+		for x in range(w):
+			var dx: float = (float(x) - cx) / (cx + 0.5)
+			var dy: float = (float(y) - cy) / (cy + 0.5)
+			var d: float = sqrt(dx * dx + dy * dy)
+			if d >= 1.0:
+				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+			else:
+				var falloff: float = clampf(1.0 - d, 0.0, 1.0)
+				var a: float = smoothstep(0.0, 1.0, falloff) * 0.88
+				img.set_pixel(x, y, Color(0.05, 0.05, 0.07, a))
+	_shadow_tex = ImageTexture.create_from_image(img)
+	return _shadow_tex
+
 func _setup_shadow() -> void:
-	if _shadow != null or role not in ["Hero", "Clone", "Mon", "Kugutsu"]:
+	if _shadow != null or role not in ["Hero", "Frog", "Clone", "Mon", "Kugutsu"]:
 		return
-	var tex := UiAtlas.texture("Effects/Shadows", "shadows")
+	var tex := _get_ground_shadow_texture()
 	if tex == null:
 		return
 	_shadow = Sprite2D.new()
-	_shadow.name = "Shadow"
+	_shadow.name = "GroundShadow"
 	_shadow.texture = tex
+	_shadow.centered = true
 	_shadow.show_behind_parent = true
+	_shadow.z_index = -1
+	_shadow_base_scale = clampf(float(body_w) / 64.0, 0.65, 1.40)
+	_shadow.scale = Vector2.ONE * _shadow_base_scale
+	_shadow.modulate = Color(1.0, 1.0, 1.0, 0.62)
 	add_child(_shadow)
 	move_child(_shadow, 0)
 
 func _update_shadow() -> void:
 	if _shadow == null:
 		return
-	var airborne := state in [St.FLOAT, St.JUMP, St.AIRHURT]
-	_shadow.visible = not airborne and not is_dead and is_shown
+	if is_dead or not is_shown:
+		_shadow.visible = false
+		return
+	_shadow.visible = true
+	_shadow_base_scale = clampf(float(body_w) / 64.0, 0.65, 1.40)
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var is_low: bool = gm != null and str(gm.get("preset")) == "low"
+	if is_low:
+		_shadow.position = Vector2.ZERO
+		_shadow.scale = Vector2.ONE * _shadow_base_scale
+		_shadow.modulate.a = 0.52
+		return
+	var airborne: bool = _arc_active or state in [St.FLOAT, St.JUMP, St.AIRHURT]
+	var air_h := 0.0
+	if airborne:
+		var ground_y := global_position.y
+		if _arc_active and _arc_dur > 0.0:
+			var p: float = clampf(_arc_t / _arc_dur, 0.0, 1.0)
+			ground_y = lerpf(_arc_from.y, _arc_to.y, p)
+		elif origin_y != 0.0:
+			ground_y = origin_y
+		air_h = maxf(0.0, ground_y - global_position.y)
+	var t: float = clampf(air_h / 96.0, 0.0, 1.0)
+	_shadow.position = Vector2(0.0, air_h)
+	_shadow.scale = Vector2.ONE * (_shadow_base_scale * lerpf(1.0, 0.45, t))
+	_shadow.modulate.a = lerpf(0.62, 0.22, t)
 
 func _spawn_afterimage() -> void:
 	if sprite == null or sprite.sprite_frames == null:

@@ -53,8 +53,8 @@ func build_squads(info: Dictionary) -> void:
 	if is_instance_valid(p_hero):
 		var cam := Camera2D.new()
 		cam.name = "Camera"
-		p_hero.add_child(cam)
-		cam.position = Vector2.ZERO
+		b.add_child(cam)
+		cam.global_position = p_hero.global_position
 		cam.make_current()
 		b._camera = cam
 		var hud: Node = b.call("_hud")
