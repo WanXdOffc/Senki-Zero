@@ -27,6 +27,7 @@ var settings: Dictionary = {
 	"resolution": [],
 	"hud_layout": {},
 	"hud_button_scale": 1.0,
+	"language": "en",
 }
 
 func _ready() -> void:
@@ -83,6 +84,7 @@ func _defaults() -> void:
 		"resolution": [],
 		"hud_layout": {},
 		"hud_button_scale": 1.0,
+		"language": "en",
 	}
 
 func _encode(data: Dictionary) -> String:

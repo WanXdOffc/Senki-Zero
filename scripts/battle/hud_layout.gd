@@ -7,6 +7,7 @@ const SCALE_KEY := "hud_button_scale"
 const SCALE_MIN := 0.75
 const SCALE_MAX := 1.5
 const SCALE_STEP := 0.05
+const BTN_SCALE := 0.8
 
 const LABELS := {
 	"joystick": "JOYSTICK",
@@ -22,6 +23,34 @@ const LABELS := {
 	"gear03": "GEAR 3",
 }
 
+const SHORT_LABELS := {
+	"joystick": "MOVE",
+	"attack": "ATK",
+	"skill1": "S1",
+	"skill2": "S2",
+	"skill3": "S3",
+	"ougi1": "OUGI 1",
+	"ougi2": "OUGI 2",
+	"item": "RAMEN",
+	"gear06": "GEAR 1",
+	"gear00": "GEAR 2",
+	"gear03": "GEAR 3",
+}
+
+const MOCKUP_FRAMES := {
+	"joystick": "JoyStickBg.png",
+	"attack": "n_attack.png",
+	"skill1": "Naruto_skill1.png",
+	"skill2": "Naruto_skill2.png",
+	"skill3": "Naruto_skill3.png",
+	"ougi1": "Naruto_skill4.png",
+	"ougi2": "Naruto_skill5.png",
+	"item": "item1.png",
+	"gear06": "item2.png",
+	"gear00": "item3.png",
+	"gear03": "item4.png",
+}
+
 static func order() -> Array:
 	return [
 		"joystick", "attack", "skill1", "skill2", "skill3", "ougi1", "ougi2",
@@ -30,6 +59,55 @@ static func order() -> Array:
 
 static func label(id: String) -> String:
 	return str(LABELS.get(id, id.to_upper()))
+
+static func short_label(id: String) -> String:
+	return str(SHORT_LABELS.get(id, label(id)))
+
+static func mockup_frame(id: String) -> String:
+	return str(MOCKUP_FRAMES.get(id, "n_attack.png"))
+
+static func default_center(id: String, design_w: float) -> Vector2:
+	var cx: float = design_w * 0.5
+	match id:
+		"joystick":
+			return Vector2(68.0, 56.0)
+		"attack":
+			return Vector2(design_w - 30.0, 30.0)
+		"skill1":
+			return Vector2(cx - 82.0, 24.0)
+		"skill2":
+			return Vector2(cx - 30.0, 24.0)
+		"skill3":
+			return Vector2(cx + 22.0, 24.0)
+		"ougi1":
+			return Vector2(cx + 74.0, 24.0)
+		"ougi2":
+			return Vector2(cx + 126.0, 24.0)
+		"item":
+			return Vector2(30.0, 129.0)
+		"gear06":
+			return Vector2(120.0, 95.0)
+		"gear00":
+			return Vector2(164.0, 95.0)
+		"gear03":
+			return Vector2(208.0, 95.0)
+		_:
+			return Vector2(cx, DESIGN_H * 0.5)
+
+static func default_size_design(id: String, bscale: float) -> Vector2:
+	if id == "joystick":
+		var s: Vector2 = UiAtlas.size("UI", "JoyStickBg.png")
+		return s if s != Vector2.ZERO else Vector2(80.0, 80.0)
+	match id:
+		"attack":
+			var w: float = 55.0 * bscale
+			return Vector2(w, w)
+		"gear06", "gear00", "gear03":
+			var w: float = 40.0 * BTN_SCALE * bscale
+			return Vector2(w, w)
+		_:
+			var w: float = 44.0 * BTN_SCALE * bscale
+			return Vector2(w, w)
 
 static func _save_game() -> Node:
 	var loop := Engine.get_main_loop()
@@ -77,6 +155,10 @@ static func clear() -> void:
 	var save := _save_game()
 	if save != null:
 		save.call("set_setting", SETTING_KEY, {})
+
+static func reset_all() -> void:
+	clear()
+	set_button_scale(1.0)
 
 static func button_scale() -> float:
 	var save := _save_game()

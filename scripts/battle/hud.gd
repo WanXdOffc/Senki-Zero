@@ -661,12 +661,13 @@ func set_button_scale(value: float) -> void:
 	if is_instance_valid(player):
 		_process(0.0)
 
-func open_layout_editor() -> void:
+func open_layout_editor() -> LayoutEditor:
 	if _layout_editor == null or not is_instance_valid(_layout_editor):
 		_layout_editor = LayoutEditor.new()
 		_layout_editor.name = "LayoutEditor"
 		add_child(_layout_editor)
 	_layout_editor.open(self)
+	return _layout_editor
 
 func layout_ids() -> Array:
 	var out: Array = []

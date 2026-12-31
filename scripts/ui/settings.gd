@@ -1,298 +1,882 @@
 extends Control
 
-const DESIGN_H := 320.0
-const MENU_ATLAS := "Menu"
-const RETURN_ATLAS := "Record"
-const BG_PATH := "res://assets/ui/blue_bg.png"
-const BAR_BOTTOM_PATH := "res://assets/ui/menu_bar2.png"
-const BAR_TOP_PATH := "res://assets/ui/menu_bar3.png"
-const MENU_MUSIC := "res://assets/audio/Music/menu_music.ogg"
-const TITLE_FONT := "res://assets/fonts/1.fnt"
+const _Theme := preload("res://scripts/ui/manga_theme.gd")
 
-var _scale := 1.0
-var _root: Control
-var _design_w := 570.0
-var _title_font: Font
+const START_SCENE := "res://scenes/start_menu.tscn"
+const MENU_MUSIC := "res://assets/audio/Music/menu_music.ogg"
+const SFX_SELECT := "res://assets/audio/Menu/select.ogg"
+const SFX_CONFIRM := "res://assets/audio/Menu/confirm.ogg"
+const SFX_CHANGE := "res://assets/audio/Menu/chang_btn.ogg"
+const SFX_CANCEL := "res://assets/audio/Menu/cancel.ogg"
+
+const HEADER_H := 68.0
+
+enum TabId { SOUND, CONTROL, GRAPHICS, LANGUAGE }
+
+const TABS := [
+	{"id": TabId.SOUND, "title": "SOUND", "sub": "AUDIO & VOICE"},
+	{"id": TabId.CONTROL, "title": "CONTROL", "sub": "HUD & KEYBOARD"},
+	{"id": TabId.GRAPHICS, "title": "GRAPHICS", "sub": "COMING SOON"},
+	{"id": TabId.LANGUAGE, "title": "LANGUAGE", "sub": "EN • ID • 中文"},
+]
+
+const LANGUAGES := [
+	{"code": "en", "title": "ENGLISH", "native": "English", "desc": "Default international interface."},
+	{"code": "id", "title": "BAHASA INDONESIA", "native": "Indonesia", "desc": "Antarmuka Bahasa Indonesia (fallback otomatis bila kunci belum tersedia)."},
+	{"code": "zh", "title": "中文 (CHINESE)", "native": "简体中文", "desc": "Simplified Chinese interface where localized strings exist."},
+]
+
+var _root: Control = null
+var _content_box: Control = null
+var _tab_entries: Array = []
+var _active_tab: int = TabId.SOUND
+var _editor_open: bool = false
+var _confirm_overlay: Control = null
+var _leaving: bool = false
+
+# Live preview nodes in Control tab
+var _preview_atk: TextureRect = null
+var _preview_sk: TextureRect = null
+var _content_tw: Tween = null
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var audio := get_node_or_null("/root/AudioManager")
+	var audio: Node = get_node_or_null("/root/AudioManager")
 	if audio != null:
-		audio.play_bgm(MENU_MUSIC)
+		audio.call("play_bgm", MENU_MUSIC)
 	_root = Control.new()
+	_root.name = "SettingsRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
-	var theme := Theme.new()
-	theme.default_font = ThemeDB.get_fallback_font()
-	_root.theme = theme
-	if ResourceLoader.exists(TITLE_FONT):
-		_title_font = load(TITLE_FONT)
 	get_viewport().size_changed.connect(_build)
 	_build()
 
-func _px(cx: float, cy: float) -> Vector2:
-	return Vector2(cx * _scale, (DESIGN_H - cy) * _scale)
+func _vp() -> Vector2:
+	var sz: Vector2 = get_viewport().get_visible_rect().size
+	if sz.x <= 1.0 or sz.y <= 1.0:
+		return Vector2(1280.0, 720.0)
+	return sz
 
-func _fs(px: float) -> int:
-	return maxi(6, int(px * _scale))
+func _get_setting(key: String, fallback: Variant) -> Variant:
+	var save: Node = get_node_or_null("/root/SaveGame")
+	if save != null:
+		return save.call("get_setting", key, fallback)
+	return fallback
+
+func _set_setting(key: String, value: Variant) -> void:
+	var save: Node = get_node_or_null("/root/SaveGame")
+	if save != null:
+		save.call("set_setting", key, value)
 
 func _build() -> void:
+	_tab_entries.clear()
+	_confirm_overlay = null
+	_preview_atk = null
+	_preview_sk = null
 	for c in _root.get_children():
 		c.queue_free()
-	var vp := get_viewport().get_visible_rect().size
-	_scale = vp.y / DESIGN_H
-	_design_w = vp.x / _scale
 
-	_add_bg()
-	_add_bar(BAR_BOTTOM_PATH, false)
-	_add_bar(BAR_TOP_PATH, true)
-	_add_title()
-	_add_return_button()
+	var vp: Vector2 = _vp()
+	_build_bg(vp)
+	_build_header(vp)
 
-	var panel := _panel()
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", _fs(6))
-	panel.add_child(col)
+	var side_w: float = clampf(vp.x * 0.25, 250.0, 320.0)
+	var top_y: float = HEADER_H + 24.0
+	var area_h: float = vp.y - top_y - 28.0
+	_build_sidebar(Rect2(28.0, top_y, side_w, area_h))
 
-	_section(col, "Audio")
-	_slider_row(col, "BGM", "bgm_volume", ["Music"])
-	_slider_row(col, "Sound", "sfx_volume", ["SFX", "Voice"])
-	_check_row(col, "Mute", "muted", _on_muted)
+	var content_x: float = 28.0 + side_w + 34.0
+	var content_w: float = vp.x - content_x - 32.0
+	var frame := Panel.new()
+	frame.position = Vector2(content_x, top_y)
+	frame.size = Vector2(content_w, area_h)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.PAPER, _Theme.INK, 4, _Theme.VERMILION, Vector2(7.0, 7.0)))
+	_root.add_child(frame)
 
-	_section(col, "Battle")
-	_scale_row(col)
+	_content_box = Control.new()
+	_content_box.name = "TabContent"
+	_content_box.position = Vector2(4.0, 4.0)
+	_content_box.size = frame.size - Vector2(8.0, 8.0)
+	_content_box.clip_contents = true
+	_content_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(_content_box)
 
-	_add_version()
+	_refresh_tabs(false)
+	_rebuild_tab_content(false)
 
-func _section(col: VBoxContainer, text: String) -> void:
+func _build_bg(vp: Vector2) -> void:
+	var bg := ColorRect.new()
+	bg.size = vp
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ht_shader: Shader = _Theme.halftone_shader()
+	if ht_shader != null:
+		var mat := ShaderMaterial.new()
+		mat.shader = ht_shader
+		mat.set_shader_parameter("viewport_size", vp)
+		mat.set_shader_parameter("split_x", 0.275)
+		mat.set_shader_parameter("split_slope", -0.09)
+		mat.set_shader_parameter("dot_spacing", 13.0)
+		mat.set_shader_parameter("speedline_strength", 0.16)
+		bg.material = mat
+	else:
+		bg.color = _Theme.CHARCOAL
+	_root.add_child(bg)
+
+func _build_header(vp: Vector2) -> void:
+	var bar := ColorRect.new()
+	bar.color = _Theme.INK
+	bar.size = Vector2(vp.x, HEADER_H)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(bar)
+
+	var line := ColorRect.new()
+	line.color = _Theme.VERMILION
+	line.position = Vector2(0.0, HEADER_H - 4.0)
+	line.size = Vector2(vp.x, 4.0)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(line)
+
+	var back_btn := _make_comic_button("◂  BACK", Vector2(124.0, 42.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 14)
+	back_btn.position = Vector2(24.0, 12.0)
+	back_btn.pressed.connect(_on_back)
+	_root.add_child(back_btn)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "SETTINGS"
+	title_lbl.position = Vector2(168.0, 10.0)
+	title_lbl.size = Vector2(360.0, 46.0)
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(title_lbl, 34, _Theme.PAPER, true, 4, _Theme.INK)
+	title_lbl.add_theme_color_override("font_shadow_color", _Theme.VERMILION)
+	title_lbl.add_theme_constant_override("shadow_offset_x", 3)
+	title_lbl.add_theme_constant_override("shadow_offset_y", 3)
+	_root.add_child(title_lbl)
+
+	var ver_badge := _Theme.make_badge("BUILD %s" % GameData.VERSION_CODE, _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, 12, Vector2(3.0, 3.0))
+	ver_badge.position = Vector2(vp.x - 180.0, 17.0)
+	ver_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(ver_badge)
+
+func _build_sidebar(area: Rect2) -> void:
+	var btn_h: float = 78.0
+	var gap: float = 16.0
+	for i in TABS.size():
+		var def: Dictionary = TABS[i]
+		var tab_id: int = int(def["id"])
+		var base_pos := Vector2(area.position.x, area.position.y + i * (btn_h + gap))
+
+		var holder := Control.new()
+		holder.position = base_pos
+		holder.size = Vector2(area.size.x - 12.0, btn_h)
+		holder.mouse_filter = Control.MOUSE_FILTER_STOP
+		holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_root.add_child(holder)
+
+		var shadow := ColorRect.new()
+		shadow.color = _Theme.INK
+		shadow.position = Vector2(7.0, 6.0)
+		shadow.size = Vector2(holder.size.x - 14.0, btn_h)
+		shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(shadow)
+
+		var panel := ColorRect.new()
+		panel.size = holder.size
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat: ShaderMaterial = _Theme.make_skew_material(
+			_Theme.CHARCOAL, _Theme.VERMILION, _Theme.INK, _Theme.OCHRE, holder.size, 16.0, 3.0, 9.0)
+		panel.material = mat
+		holder.add_child(panel)
+
+		var arrow := Label.new()
+		arrow.text = "▸"
+		arrow.position = Vector2(20.0, 18.0)
+		arrow.size = Vector2(24.0, 38.0)
+		arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(arrow, 20, _Theme.PAPER, false, 2, _Theme.INK, true)
+		holder.add_child(arrow)
+
+		var title_lbl := Label.new()
+		title_lbl.text = str(def["title"])
+		title_lbl.position = Vector2(42.0, 12.0)
+		title_lbl.size = Vector2(holder.size.x - 62.0, 34.0)
+		title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(title_lbl, 22, _Theme.PAPER, true, 2, _Theme.INK)
+		holder.add_child(title_lbl)
+
+		var sub_lbl := Label.new()
+		sub_lbl.text = str(def["sub"])
+		sub_lbl.position = Vector2(44.0, 46.0)
+		sub_lbl.size = Vector2(holder.size.x - 66.0, 18.0)
+		sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(sub_lbl, 11, _Theme.OCHRE, false, 0, _Theme.INK, true)
+		holder.add_child(sub_lbl)
+
+		holder.gui_input.connect(func(ev: InputEvent) -> void:
+			if _leaving or _editor_open or _confirm_overlay != null:
+				return
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				get_viewport().set_input_as_handled()
+				if _active_tab != tab_id:
+					_active_tab = tab_id
+					_play(SFX_SELECT)
+					_refresh_tabs(true)
+					_rebuild_tab_content(true))
+
+		_tab_entries.append({
+			"id": tab_id,
+			"holder": holder,
+			"base_pos": base_pos,
+			"mat": mat,
+			"arrow": arrow,
+			"sub": sub_lbl,
+		})
+
+func _refresh_tabs(animate: bool) -> void:
+	for e in _tab_entries:
+		var is_active: bool = (int(e["id"]) == _active_tab)
+		var holder: Control = e["holder"]
+		var mat: ShaderMaterial = e["mat"]
+		var base_pos: Vector2 = e["base_pos"]
+		var target_pos: Vector2 = base_pos + Vector2(14.0 if is_active else 0.0, 0.0)
+		(e["arrow"] as Label).visible = is_active
+		(e["sub"] as Label).add_theme_color_override("font_color", _Theme.PAPER if is_active else _Theme.OCHRE)
+
+		if animate:
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(holder, "position", target_pos, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("hover_progress", v),
+				float(mat.get_shader_parameter("hover_progress")), 1.0 if is_active else 0.0, 0.14)
+		else:
+			holder.position = target_pos
+			mat.set_shader_parameter("hover_progress", 1.0 if is_active else 0.0)
+
+func _rebuild_tab_content(animate: bool) -> void:
+	if not is_instance_valid(_content_box):
+		return
+	_preview_atk = null
+	_preview_sk = null
+	for c in _content_box.get_children():
+		c.queue_free()
+
+	var sz: Vector2 = _content_box.size
+	match _active_tab:
+		TabId.SOUND:
+			_build_sound_tab(sz)
+		TabId.CONTROL:
+			_build_control_tab(sz)
+		TabId.GRAPHICS:
+			_build_graphics_tab(sz)
+		TabId.LANGUAGE:
+			_build_language_tab(sz)
+
+	if animate:
+		if _content_tw != null and _content_tw.is_valid():
+			_content_tw.kill()
+		_content_box.modulate.a = 0.25
+		_content_tw = create_tween()
+		_content_tw.tween_property(_content_box, "modulate:a", 1.0, 0.16)
+
+func _add_tab_header(sz: Vector2, title: String, subtitle: String) -> float:
+	var bar := ColorRect.new()
+	bar.color = _Theme.INK
+	bar.size = Vector2(sz.x, 66.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content_box.add_child(bar)
+
+	var line := ColorRect.new()
+	line.color = _Theme.OCHRE
+	line.position = Vector2(0.0, 62.0)
+	line.size = Vector2(sz.x, 4.0)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(line)
+
+	var ttl := Label.new()
+	ttl.text = title
+	ttl.position = Vector2(26.0, 8.0)
+	ttl.size = Vector2(sz.x - 52.0, 34.0)
+	ttl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(ttl, 26, _Theme.PAPER, true, 0, _Theme.INK)
+	bar.add_child(ttl)
+
+	var sub := Label.new()
+	sub.text = subtitle
+	sub.position = Vector2(28.0, 40.0)
+	sub.size = Vector2(sz.x - 56.0, 20.0)
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(sub, 12, _Theme.OCHRE, false, 0, _Theme.INK, true)
+	bar.add_child(sub)
+	return 86.0
+
+# ---------------------------------------------------------------------------
+# Tab 1: SOUND
+# ---------------------------------------------------------------------------
+
+func _build_sound_tab(sz: Vector2) -> void:
+	var y: float = _add_tab_header(sz, "SOUND & AUDIO", "Adjust music, combat effects, voice lines, and audio caching.")
+	var pad_x: float = 28.0
+	var row_w: float = sz.x - pad_x * 2.0
+
+	y = _add_slider_row(Rect2(pad_x, y, row_w, 72.0), "BGM VOLUME", "Background music volume",
+		float(_get_setting("bgm_volume", 0.8)), 0.0, 1.0, 0.05,
+		func(v: float) -> void:
+			var audio: Node = get_node_or_null("/root/AudioManager")
+			if audio != null:
+				audio.call("preview_volume", "Music", v),
+		func(v: float) -> void:
+			_set_setting("bgm_volume", v)
+			_play(SFX_CHANGE))
+
+	y = _add_slider_row(Rect2(pad_x, y + 10.0, row_w, 72.0), "SFX VOLUME", "Hit impacts, jutsu, and menu sounds",
+		float(_get_setting("sfx_volume", 0.8)), 0.0, 1.0, 0.05,
+		func(v: float) -> void:
+			var audio: Node = get_node_or_null("/root/AudioManager")
+			if audio != null:
+				audio.call("preview_volume", "SFX", v)
+				audio.call("preview_volume", "Voice", v),
+		func(v: float) -> void:
+			_set_setting("sfx_volume", v)
+			_play(SFX_CHANGE))
+
+	y = _add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), "CHARACTER VOICE", "Intro quotes, jutsu callouts, and battle cries",
+		bool(_get_setting("voice", true)),
+		func(on: bool) -> void:
+			var audio: Node = get_node_or_null("/root/AudioManager")
+			if audio != null:
+				audio.call("set_voice_enabled", on)
+			else:
+				_set_setting("voice", on)
+			_play(SFX_CHANGE))
+
+	y = _add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), "MUTE ALL AUDIO", "Silence music, SFX, and voices instantly",
+		bool(_get_setting("muted", false)),
+		func(on: bool) -> void:
+			_set_setting("muted", on)
+			_play(SFX_CHANGE))
+
+	_add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), "AUDIO PRELOAD", "Disable to reduce RAM usage on low-spec devices",
+		bool(_get_setting("preload", true)),
+		func(on: bool) -> void:
+			_set_setting("preload", on)
+			_play(SFX_CHANGE))
+
+func _add_slider_row(rect: Rect2, label: String, desc: String, init_val: float,
+		min_v: float, max_v: float, step_v: float, on_live: Callable, on_commit: Callable) -> float:
+	var card := Panel.new()
+	card.position = rect.position
+	card.size = rect.size
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_theme_stylebox_override("panel", _Theme.make_box(Color("#EBE3D3"), _Theme.INK, 2, _Theme.INK, Vector2(3.0, 3.0)))
+	_content_box.add_child(card)
+
 	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", _fs(12))
-	lbl.add_theme_color_override("font_color", Color("#f6e3b0"))
-	col.add_child(lbl)
+	lbl.text = label
+	lbl.position = Vector2(18.0, 10.0)
+	lbl.size = Vector2(280.0, 24.0)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(lbl, 15, _Theme.INK, false, 0, _Theme.INK, true)
+	card.add_child(lbl)
 
-func _slider_row(col: VBoxContainer, text: String, key: String, buses: Array) -> void:
-	var row := _row(col)
-	var lbl := _label(text)
-	lbl.custom_minimum_size.x = 70.0 * _scale
-	row.add_child(lbl)
+	var d_lbl := Label.new()
+	d_lbl.text = desc
+	d_lbl.position = Vector2(18.0, 36.0)
+	d_lbl.size = Vector2(320.0, 22.0)
+	d_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(d_lbl, 12, _Theme.CHARCOAL, false, 0, _Theme.INK, false)
+	card.add_child(d_lbl)
 
+	var slider_w: float = clampf(rect.size.x * 0.42, 180.0, 340.0)
 	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 1.0
-	slider.step = 0.05
-	slider.custom_minimum_size = Vector2(150.0, 18.0) * _scale
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var save := get_node_or_null("/root/SaveGame")
-	slider.value = float(save.get_setting(key, 0.8)) if save != null else 0.8
-	row.add_child(slider)
+	slider.min_value = min_v
+	slider.max_value = max_v
+	slider.step = step_v
+	slider.value = init_val
+	slider.position = Vector2(rect.size.x - slider_w - 92.0, 22.0)
+	slider.size = Vector2(slider_w, 28.0)
+	slider.focus_mode = Control.FOCUS_NONE
+	card.add_child(slider)
 
-	var value := _label("%d%%" % roundi(slider.value * 100.0))
-	value.custom_minimum_size.x = 42.0 * _scale
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value)
+	var pct := Label.new()
+	pct.text = "%d%%" % roundi(init_val * 100.0)
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pct.position = Vector2(rect.size.x - 80.0, 20.0)
+	pct.size = Vector2(64.0, 32.0)
+	pct.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(pct, 16, _Theme.VERMILION, false, 0, _Theme.INK, true)
+	card.add_child(pct)
 
-	slider.value_changed.connect(_on_volume.bind(value, buses))
-	slider.drag_ended.connect(_on_volume_commit.bind(key, slider))
+	slider.value_changed.connect(func(v: float) -> void:
+		pct.text = "%d%%" % roundi(v * 100.0)
+		on_live.call(v))
+	slider.drag_ended.connect(func(changed: bool) -> void:
+		if changed:
+			on_commit.call(slider.value))
+	return rect.position.y + rect.size.y
 
-func _check_row(col: VBoxContainer, text: String, key: String, cb: Callable) -> void:
-	var row := _row(col)
-	row.add_child(_label(text))
-	var check := CheckButton.new()
-	check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var save := get_node_or_null("/root/SaveGame")
-	check.button_pressed = bool(save.get_setting(key, false)) if save != null else false
-	row.add_child(check)
-	check.toggled.connect(cb)
+func _add_toggle_row(rect: Rect2, label: String, desc: String, init_on: bool, on_toggle: Callable) -> float:
+	var card := Panel.new()
+	card.position = rect.position
+	card.size = rect.size
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_theme_stylebox_override("panel", _Theme.make_box(Color("#EBE3D3"), _Theme.INK, 2, _Theme.INK, Vector2(3.0, 3.0)))
+	_content_box.add_child(card)
 
-func _scale_row(col: VBoxContainer) -> void:
-	var row := _row(col)
-	var lbl := _label("Button size")
-	lbl.custom_minimum_size.x = 70.0 * _scale
-	row.add_child(lbl)
+	var lbl := Label.new()
+	lbl.text = label
+	lbl.position = Vector2(18.0, 9.0)
+	lbl.size = Vector2(rect.size.x - 160.0, 24.0)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(lbl, 15, _Theme.INK, false, 0, _Theme.INK, true)
+	card.add_child(lbl)
+
+	var d_lbl := Label.new()
+	d_lbl.text = desc
+	d_lbl.position = Vector2(18.0, 33.0)
+	d_lbl.size = Vector2(rect.size.x - 160.0, 22.0)
+	d_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(d_lbl, 12, _Theme.CHARCOAL, false, 0, _Theme.INK, false)
+	card.add_child(d_lbl)
+
+	var state := [init_on]
+	var btn := _make_comic_button("ON" if init_on else "OFF", Vector2(106.0, 38.0),
+		_Theme.VERMILION if init_on else _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	btn.position = Vector2(rect.size.x - 124.0, (rect.size.y - 38.0) * 0.5)
+	btn.pressed.connect(func() -> void:
+		state[0] = not bool(state[0])
+		var on: bool = bool(state[0])
+		btn.text = "ON" if on else "OFF"
+		btn.add_theme_stylebox_override("normal", _Theme.make_box(_Theme.VERMILION if on else _Theme.CHARCOAL, _Theme.INK, 3, _Theme.INK, Vector2(3.0, 3.0)))
+		on_toggle.call(on))
+	card.add_child(btn)
+	return rect.position.y + rect.size.y
+
+# ---------------------------------------------------------------------------
+# Tab 2: CONTROL
+# ---------------------------------------------------------------------------
+
+func _build_control_tab(sz: Vector2) -> void:
+	var y: float = _add_tab_header(sz, "CONTROLS & LAYOUT", "Customize touch button sizes, positions, and check PC keybinds.")
+	var pad_x: float = 28.0
+	var row_w: float = sz.x - pad_x * 2.0
+
+	var cur_scale: float = HudLayout.button_scale()
+	# Scale slider + live button size preview box
+	var sc_card := Panel.new()
+	sc_card.position = Vector2(pad_x, y)
+	sc_card.size = Vector2(row_w, 128.0)
+	sc_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sc_card.add_theme_stylebox_override("panel", _Theme.make_box(Color("#EBE3D3"), _Theme.INK, 2, _Theme.INK, Vector2(3.0, 3.0)))
+	_content_box.add_child(sc_card)
+
+	var sc_lbl := Label.new()
+	sc_lbl.text = "HUD BUTTON SCALE"
+	sc_lbl.position = Vector2(18.0, 14.0)
+	sc_lbl.size = Vector2(260.0, 24.0)
+	sc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(sc_lbl, 15, _Theme.INK, false, 0, _Theme.INK, true)
+	sc_card.add_child(sc_lbl)
+
+	var sc_desc := Label.new()
+	sc_desc.text = "Live preview of virtual attack & skill buttons"
+	sc_desc.position = Vector2(18.0, 38.0)
+	sc_desc.size = Vector2(300.0, 20.0)
+	sc_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(sc_desc, 12, _Theme.CHARCOAL, false, 0, _Theme.INK, false)
+	sc_card.add_child(sc_desc)
 
 	var slider := HSlider.new()
 	slider.min_value = HudLayout.SCALE_MIN
 	slider.max_value = HudLayout.SCALE_MAX
 	slider.step = HudLayout.SCALE_STEP
-	slider.custom_minimum_size = Vector2(150.0, 18.0) * _scale
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.value = HudLayout.button_scale()
-	row.add_child(slider)
+	slider.value = cur_scale
+	slider.position = Vector2(18.0, 76.0)
+	slider.size = Vector2(maxf(200.0, row_w - 330.0), 28.0)
+	slider.focus_mode = Control.FOCUS_NONE
+	sc_card.add_child(slider)
 
-	var value := _label("%d%%" % roundi(slider.value * 100.0))
-	value.custom_minimum_size.x = 42.0 * _scale
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value)
+	var pct := Label.new()
+	pct.text = "%d%%" % roundi(cur_scale * 100.0)
+	pct.position = Vector2(slider.position.x + slider.size.x + 12.0, 74.0)
+	pct.size = Vector2(64.0, 30.0)
+	pct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pct.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(pct, 16, _Theme.VERMILION, false, 0, _Theme.INK, true)
+	sc_card.add_child(pct)
 
-	slider.value_changed.connect(_on_scale_changed.bind(value))
-	slider.drag_ended.connect(_on_scale_commit.bind(slider))
-	slider.gui_input.connect(_on_scale_input.bind(slider))
+	# Live preview well on right of card
+	var well := ColorRect.new()
+	well.color = _Theme.INK
+	well.position = Vector2(row_w - 216.0, 12.0)
+	well.size = Vector2(200.0, 104.0)
+	well.clip_contents = true
+	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sc_card.add_child(well)
 
-func _on_scale_changed(scale_value: float, label: Label) -> void:
-	label.text = "%d%%" % roundi(scale_value * 100.0)
+	_preview_atk = TextureRect.new()
+	_preview_atk.texture = UiAtlas.texture("UI", "n_attack.png")
+	_preview_atk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_atk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_atk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.add_child(_preview_atk)
 
-func _on_scale_commit(changed: bool, slider: HSlider) -> void:
-	if not changed:
+	_preview_sk = TextureRect.new()
+	_preview_sk.texture = UiAtlas.texture("UI", "Naruto_skill1.png")
+	_preview_sk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_sk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_sk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.add_child(_preview_sk)
+	_update_scale_preview(cur_scale)
+
+	slider.value_changed.connect(func(v: float) -> void:
+		pct.text = "%d%%" % roundi(v * 100.0)
+		_update_scale_preview(v))
+	slider.drag_ended.connect(func(changed: bool) -> void:
+		if changed:
+			HudLayout.set_button_scale(slider.value)
+			_play(SFX_CHANGE))
+
+	# Action buttons row
+	y += 144.0
+	var edit_w: float = (row_w - 16.0) * 0.56
+	var edit_btn := _make_comic_button("EDIT CONTROL LAYOUT  ▸", Vector2(edit_w, 54.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 17)
+	edit_btn.position = Vector2(pad_x, y)
+	edit_btn.pressed.connect(_open_layout_editor)
+	_content_box.add_child(edit_btn)
+
+	var reset_btn := _make_comic_button("RESET TO DEFAULT", Vector2(row_w - edit_w - 16.0, 54.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	reset_btn.position = Vector2(pad_x + edit_w + 16.0, y)
+	reset_btn.pressed.connect(_show_reset_confirm)
+	_content_box.add_child(reset_btn)
+
+	# PC Keyboard guide card
+	y += 72.0
+	var kb_h: float = maxf(130.0, sz.y - y - 22.0)
+	var kb_card := Panel.new()
+	kb_card.position = Vector2(pad_x, y)
+	kb_card.size = Vector2(row_w, kb_h)
+	kb_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kb_card.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, _Theme.INK, 3, _Theme.OCHRE, Vector2(4.0, 4.0)))
+	_content_box.add_child(kb_card)
+
+	var kb_title := Label.new()
+	kb_title.text = "PC KEYBOARD CONTROLS"
+	kb_title.position = Vector2(18.0, 12.0)
+	kb_title.size = Vector2(row_w - 36.0, 22.0)
+	kb_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(kb_title, 13, _Theme.OCHRE, false, 0, _Theme.INK, true)
+	kb_card.add_child(kb_title)
+
+	var bindings := [
+		["WASD / ARROWS", "Move Character"],
+		["J", "Basic Attack / Combo"],
+		["U  /  I  /  O", "Skill 1  /  Skill 2  /  Skill 3"],
+		["K  /  H", "Ougi 1  /  Ougi 2"],
+		["L", "Use Ramen (Heal)"],
+		["1  /  2  /  3", "Active Gear Slots"],
+		["B", "Open Gear Shop"],
+		["ESC", "Pause / Back"],
+	]
+	var col_w: float = (row_w - 40.0) * 0.5
+	for i in bindings.size():
+		var col: int = i % 2
+		var row: int = int(i / 2.0)
+		var bx: float = 18.0 + col * (col_w + 8.0)
+		var by: float = 42.0 + row * 28.0
+		var key_lbl := Label.new()
+		key_lbl.text = str(bindings[i][0])
+		key_lbl.position = Vector2(bx, by)
+		key_lbl.size = Vector2(138.0, 24.0)
+		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(key_lbl, 12, _Theme.VERMILION, false, 0, _Theme.INK, true)
+		kb_card.add_child(key_lbl)
+
+		var act_lbl := Label.new()
+		act_lbl.text = str(bindings[i][1])
+		act_lbl.position = Vector2(bx + 140.0, by)
+		act_lbl.size = Vector2(col_w - 144.0, 24.0)
+		act_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(act_lbl, 12, _Theme.PAPER, false, 0, _Theme.INK, false)
+		kb_card.add_child(act_lbl)
+
+func _update_scale_preview(scale_val: float) -> void:
+	if is_instance_valid(_preview_atk):
+		var s1: float = 52.0 * scale_val
+		_preview_atk.size = Vector2(s1, s1)
+		_preview_atk.position = Vector2(136.0 - s1 * 0.5, 52.0 - s1 * 0.5)
+	if is_instance_valid(_preview_sk):
+		var s2: float = 42.0 * scale_val
+		_preview_sk.size = Vector2(s2, s2)
+		_preview_sk.position = Vector2(56.0 - s2 * 0.5, 52.0 - s2 * 0.5)
+
+func _open_layout_editor() -> void:
+	if _editor_open or _leaving:
 		return
-	HudLayout.set_button_scale(slider.value)
-	_play("res://assets/audio/Menu/chang_btn.ogg")
+	_editor_open = true
+	_play(SFX_CONFIRM)
+	var editor := LayoutEditor.new()
+	editor.name = "LayoutEditor"
+	add_child(editor)
+	editor.closed.connect(func(_saved: bool) -> void:
+		_editor_open = false
+		_rebuild_tab_content(false))
+	editor.open(null)
 
-func _on_scale_input(event: InputEvent, slider: HSlider) -> void:
-	var released := false
-	if event is InputEventMouseButton:
-		released = event.button_index == MOUSE_BUTTON_LEFT and not event.pressed
-	elif event is InputEventScreenTouch:
-		released = not event.pressed
-	if released:
-		HudLayout.set_button_scale(slider.value)
-
-func _row(col: VBoxContainer) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _fs(8))
-	col.add_child(row)
-	return row
-
-func _label(text: String) -> Label:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", _fs(11))
-	lbl.add_theme_color_override("font_color", Color.WHITE)
-	return lbl
-
-func _on_volume(value: float, label: Label, buses: Array) -> void:
-	label.text = "%d%%" % roundi(value * 100.0)
-	var audio := get_node_or_null("/root/AudioManager")
-	if audio != null:
-		for bus in buses:
-			audio.preview_volume(str(bus), value)
-
-func _on_volume_commit(changed: bool, key: String, slider: HSlider) -> void:
-	if not changed:
+func _show_reset_confirm() -> void:
+	if _confirm_overlay != null:
 		return
-	var save := get_node_or_null("/root/SaveGame")
-	if save != null:
-		save.set_setting(key, slider.value)
-	_play("res://assets/audio/Menu/chang_btn.ogg")
+	_play(SFX_SELECT)
+	var vp: Vector2 = _vp()
+	_confirm_overlay = Control.new()
+	_confirm_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_confirm_overlay)
 
-func _on_muted(pressed: bool) -> void:
-	var save := get_node_or_null("/root/SaveGame")
-	if save != null:
-		save.set_setting("muted", pressed)
-	_play("res://assets/audio/Menu/chang_btn.ogg")
+	var scrim := ColorRect.new()
+	scrim.color = Color(_Theme.INK.r, _Theme.INK.g, _Theme.INK.b, 0.82)
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirm_overlay.add_child(scrim)
+
+	var pw: float = 460.0
+	var ph: float = 210.0
+	var box := Panel.new()
+	box.size = Vector2(pw, ph)
+	box.position = (vp - box.size) * 0.5
+	box.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.PAPER, _Theme.INK, 4, _Theme.VERMILION, Vector2(7.0, 7.0)))
+	_confirm_overlay.add_child(box)
+
+	var ttl := Label.new()
+	ttl.text = "RESET CONTROLS TO DEFAULT?"
+	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ttl.position = Vector2(18.0, 32.0)
+	ttl.size = Vector2(pw - 36.0, 38.0)
+	_Theme.style_label(ttl, 22, _Theme.INK, true, 0, _Theme.INK)
+	box.add_child(ttl)
+
+	var desc := Label.new()
+	desc.text = "All button positions and HUD scale will return to default."
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.position = Vector2(24.0, 78.0)
+	desc.size = Vector2(pw - 48.0, 30.0)
+	_Theme.style_label(desc, 13, _Theme.CHARCOAL, false, 0, _Theme.INK, true)
+	box.add_child(desc)
+
+	var yes_btn := _make_comic_button("YES, RESET", Vector2(160.0, 44.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	yes_btn.position = Vector2(48.0, 136.0)
+	yes_btn.pressed.connect(func() -> void:
+		HudLayout.reset_all()
+		_play(SFX_CONFIRM)
+		_close_reset_confirm()
+		_rebuild_tab_content(false))
+	box.add_child(yes_btn)
+
+	var no_btn := _make_comic_button("CANCEL", Vector2(160.0, 44.0), _Theme.PAPER, _Theme.INK, _Theme.CHARCOAL, _Theme.PAPER, 14)
+	no_btn.position = Vector2(pw - 208.0, 136.0)
+	no_btn.pressed.connect(_close_reset_confirm)
+	box.add_child(no_btn)
+
+func _close_reset_confirm() -> void:
+	_play(SFX_CANCEL)
+	if _confirm_overlay != null and is_instance_valid(_confirm_overlay):
+		_confirm_overlay.queue_free()
+	_confirm_overlay = null
+
+# ---------------------------------------------------------------------------
+# Tab 3: GRAPHICS (Coming Soon)
+# ---------------------------------------------------------------------------
+
+func _build_graphics_tab(sz: Vector2) -> void:
+	var y: float = _add_tab_header(sz, "GRAPHICS & DISPLAY", "Visual quality and frame rate options.")
+	var pw: float = sz.x - 96.0
+	var ph: float = sz.y - y - 56.0
+	var box := Panel.new()
+	box.position = Vector2(48.0, y + 18.0)
+	box.size = Vector2(pw, ph)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 4, _Theme.OCHRE, Vector2(6.0, 6.0)))
+	_content_box.add_child(box)
+
+	var stripe := ColorRect.new()
+	stripe.color = _Theme.VERMILION
+	stripe.position = Vector2(4.0, 4.0)
+	stripe.size = Vector2(pw - 8.0, 38.0)
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(stripe)
+
+	var st_lbl := Label.new()
+	st_lbl.text = "UNDER DEVELOPMENT"
+	st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	st_lbl.size = stripe.size
+	st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(st_lbl, 13, _Theme.PAPER, false, 0, _Theme.INK, true)
+	stripe.add_child(st_lbl)
+
+	var ttl := Label.new()
+	ttl.text = "COMING SOON"
+	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ttl.position = Vector2(20.0, 86.0)
+	ttl.size = Vector2(pw - 40.0, 62.0)
+	ttl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(ttl, 48, _Theme.OCHRE, true, 4, _Theme.INK)
+	box.add_child(ttl)
+
+	var desc := Label.new()
+	desc.text = "Graphics options including FPS limit (60 / 120 FPS), visual effect quality, and display mode settings will arrive in a future update."
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.position = Vector2(48.0, 162.0)
+	desc.size = Vector2(pw - 96.0, 74.0)
+	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(desc, 16, _Theme.PAPER, false, 0, _Theme.INK, false)
+	box.add_child(desc)
+
+	var badges := ["60 / 120 FPS LIMIT", "VFX QUALITY", "DISPLAY & SCREEN"]
+	var gap: float = 16.0
+	var bw: float = (pw - 96.0 - gap * 2.0) / 3.0
+	for i in 3:
+		var b_panel := Panel.new()
+		b_panel.position = Vector2(48.0 + i * (bw + gap), ph - 96.0)
+		b_panel.size = Vector2(bw, 48.0)
+		b_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b_panel.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, _Theme.OCHRE, 2, _Theme.INK, Vector2.ZERO))
+		box.add_child(b_panel)
+
+		var bl := Label.new()
+		bl.text = badges[i]
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bl.size = b_panel.size
+		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(bl, 12, _Theme.OCHRE, false, 0, _Theme.INK, true)
+		b_panel.add_child(bl)
+
+# ---------------------------------------------------------------------------
+# Tab 4: LANGUAGE
+# ---------------------------------------------------------------------------
+
+func _build_language_tab(sz: Vector2) -> void:
+	var y: float = _add_tab_header(sz, "LANGUAGE", "Choose your preferred interface language. Untranslated keys fall back safely to English.")
+	var current_lang: String = str(_get_setting("language", "en"))
+	var pad_x: float = 28.0
+	var card_w: float = sz.x - pad_x * 2.0
+	var card_h: float = 104.0
+	var gap: float = 18.0
+
+	for i in LANGUAGES.size():
+		var lang: Dictionary = LANGUAGES[i]
+		var code: String = str(lang["code"])
+		var is_active: bool = (code == current_lang)
+
+		var card := Panel.new()
+		card.position = Vector2(pad_x, y + 10.0 + i * (card_h + gap))
+		card.size = Vector2(card_w, card_h)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.add_theme_stylebox_override("panel", _Theme.make_box(
+			_Theme.VERMILION if is_active else Color("#EBE3D3"),
+			_Theme.INK, 3, _Theme.INK, Vector2(4.0, 4.0)))
+		_content_box.add_child(card)
+
+		var accent_bar := ColorRect.new()
+		accent_bar.color = _Theme.OCHRE if is_active else _Theme.INK
+		accent_bar.position = Vector2(3.0, 3.0)
+		accent_bar.size = Vector2(10.0, card_h - 6.0)
+		accent_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(accent_bar)
+
+		var title_lbl := Label.new()
+		title_lbl.text = str(lang["title"])
+		title_lbl.position = Vector2(30.0, 18.0)
+		title_lbl.size = Vector2(card_w - 200.0, 34.0)
+		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(title_lbl, 22, _Theme.PAPER if is_active else _Theme.INK, true, 0, _Theme.INK)
+		card.add_child(title_lbl)
+
+		var desc_lbl := Label.new()
+		desc_lbl.text = str(lang["desc"])
+		desc_lbl.position = Vector2(30.0, 56.0)
+		desc_lbl.size = Vector2(card_w - 200.0, 32.0)
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(desc_lbl, 13, _Theme.PAPER if is_active else _Theme.CHARCOAL, false, 0, _Theme.INK, false)
+		card.add_child(desc_lbl)
+
+		var pill := ColorRect.new()
+		pill.color = _Theme.OCHRE if is_active else _Theme.INK
+		pill.position = Vector2(card_w - 134.0, (card_h - 36.0) * 0.5)
+		pill.size = Vector2(112.0, 36.0)
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(pill)
+
+		var p_lbl := Label.new()
+		p_lbl.text = "ACTIVE" if is_active else "SELECT"
+		p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		p_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		p_lbl.size = pill.size
+		p_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(p_lbl, 13, _Theme.INK if is_active else _Theme.PAPER, false, 0, _Theme.INK, true)
+		pill.add_child(p_lbl)
+
+		card.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				get_viewport().set_input_as_handled()
+				_select_language(code))
+
+func _select_language(code: String) -> void:
+	_set_setting("language", code)
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null:
+		strings.call("set_language", code)
+	else:
+		TranslationServer.set_locale(code)
+	_play(SFX_CONFIRM)
+	_rebuild_tab_content(false)
+
+# ---------------------------------------------------------------------------
+# Navigation & Helpers
+# ---------------------------------------------------------------------------
+
+func _on_back() -> void:
+	if _leaving or _editor_open:
+		return
+	if _confirm_overlay != null:
+		_close_reset_confirm()
+		return
+	_leaving = true
+	_play(SFX_CANCEL)
+	ScreenFx.transition_to_scene(START_SCENE, 0.28, _Theme.INK)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_on_return()
+	if _editor_open or _leaving:
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
+		_on_back()
 
-func _panel() -> PanelContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.07, 0.1, 0.92)
-	style.border_color = Color(0.85, 0.72, 0.35, 0.9)
-	style.set_border_width_all(maxi(1, int(1.5 * _scale)))
-	style.set_corner_radius_all(maxi(1, int(3 * _scale)))
-	var pad := 10.0 * _scale
-	style.content_margin_left = pad
-	style.content_margin_right = pad
-	style.content_margin_top = 8.0 * _scale
-	style.content_margin_bottom = 8.0 * _scale
-	panel.add_theme_stylebox_override("panel", style)
-
-	var width := 320.0 * _scale
-	panel.custom_minimum_size.x = width
-	var vp := get_viewport().get_visible_rect().size
-	panel.position = Vector2(vp.x * 0.5 - width * 0.5, 38.0 * _scale)
-	_root.add_child(panel)
-	return panel
-
-func _add_title() -> void:
-	var lbl := Label.new()
-	lbl.text = "SETTINGS"
-	if _title_font != null:
-		lbl.add_theme_font_override("font", _title_font)
-	lbl.add_theme_font_size_override("font_size", maxi(10, int(15 * _scale)))
-	lbl.add_theme_color_override("font_color", Color.WHITE)
-	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl.add_theme_constant_override("outline_size", maxi(1, int(2 * _scale)))
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	lbl.position = Vector2(6.0 * _scale, 0.0)
-	lbl.size = Vector2(280.0, 25.0) * _scale
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.z_index = 2
-	_root.add_child(lbl)
-
-func _add_return_button() -> void:
-	var btn_size := UiAtlas.size(RETURN_ATLAS, "return_btn.png")
-	if btn_size == Vector2.ZERO:
-		btn_size = Vector2(72, 26)
-	var center := _px(_design_w - 38.0, DESIGN_H - 30.0)
-	var btn := TextureButton.new()
-	btn.texture_normal = UiAtlas.texture(RETURN_ATLAS, "return_btn.png")
-	btn.ignore_texture_size = true
-	btn.stretch_mode = TextureButton.STRETCH_SCALE
-	btn.size = btn_size * _scale
-	btn.position = center - btn.size * 0.5
-	btn.pressed.connect(_on_return)
-	_root.add_child(btn)
-
-func _add_version() -> void:
-	var lbl := Label.new()
-	lbl.text = GameData.VERSION_CODE
-	lbl.add_theme_font_size_override("font_size", _fs(9))
-	lbl.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
-	lbl.position = Vector2(8.0 * _scale, 27.0 * _scale)
-	_root.add_child(lbl)
-
-func _add_bg() -> void:
-	if ResourceLoader.exists(BG_PATH):
-		var tex := TextureRect.new()
-		tex.texture = load(BG_PATH)
-		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tex.stretch_mode = TextureRect.STRETCH_SCALE
-		tex.set_anchors_preset(Control.PRESET_FULL_RECT)
-		tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_root.add_child(tex)
-	else:
-		var bg := ColorRect.new()
-		bg.color = Color("#0d141c")
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_root.add_child(bg)
-
-func _add_bar(path: String, top: bool) -> void:
-	if not ResourceLoader.exists(path):
-		return
-	var tex := load(path) as Texture2D
-	if tex == null:
-		return
-	var bar := TextureRect.new()
-	bar.texture = tex
-	bar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bar.stretch_mode = TextureRect.STRETCH_SCALE
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var h := float(tex.get_height()) * _scale
-	bar.anchor_left = 0.0
-	bar.anchor_right = 1.0
-	if top:
-		bar.anchor_top = 0.0
-		bar.anchor_bottom = 0.0
-		bar.offset_top = 0.0
-		bar.offset_bottom = h
-	else:
-		bar.anchor_top = 1.0
-		bar.anchor_bottom = 1.0
-		bar.offset_top = -h
-		bar.offset_bottom = 0.0
-	_root.add_child(bar)
+func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
+		hover_bg: Color, hover_fg: Color, font_px: int) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.size = sz
+	btn.custom_minimum_size = sz
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
+	btn.add_theme_font_size_override("font_size", font_px)
+	btn.add_theme_color_override("font_color", fg)
+	btn.add_theme_color_override("font_hover_color", hover_fg)
+	btn.add_theme_color_override("font_pressed_color", _Theme.PAPER)
+	btn.add_theme_stylebox_override("normal", _Theme.make_box(bg, _Theme.INK, 3, _Theme.INK, Vector2(4.0, 4.0)))
+	btn.add_theme_stylebox_override("hover", _Theme.make_box(hover_bg, _Theme.INK, 3, _Theme.INK, Vector2(5.0, 5.0)))
+	btn.add_theme_stylebox_override("pressed", _Theme.make_box(_Theme.INK, _Theme.OCHRE, 3, _Theme.INK, Vector2(2.0, 2.0)))
+	return btn
 
 func _play(path: String) -> void:
-	var audio := get_node_or_null("/root/AudioManager")
+	var audio: Node = get_node_or_null("/root/AudioManager")
 	if audio != null:
-		audio.play_sfx(path)
-
-func _on_return() -> void:
-	_play("res://assets/audio/Menu/cancel.ogg")
-	ScreenFx.transition_to_scene("res://scenes/start_menu.tscn", 1.0)
+		audio.call("play_sfx", path)
