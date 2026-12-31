@@ -884,10 +884,11 @@ func _open_map_select() -> void:
 	header.add_child(close_btn)
 
 	# Large Arena Preview Stage
-	var prev_h: float = ph - 266.0
+	var prev_h: float = ph - 274.0
 	var prev_frame := Panel.new()
 	prev_frame.position = Vector2(22.0, 82.0)
 	prev_frame.size = Vector2(pw - 44.0, prev_h)
+	prev_frame.clip_contents = true
 	prev_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prev_frame.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 4, _Theme.INK, Vector2(5.0, 5.0)))
 	win.add_child(prev_frame)
@@ -899,50 +900,80 @@ func _open_map_select() -> void:
 	_map_preview_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prev_frame.add_child(_map_preview_box)
 
-	# Horizontal Row of Map Cards (Random + 5 Arenas)
+	# Horizontal ScrollContainer of Map Cards (Random + 5 Arenas, cleanly clipped)
 	var cfg: Node = get_node_or_null("/root/GameConfig")
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var preset: String = str(gm.get("preset")) if gm != null else "hd"
 	var maps_list: Array = cfg.MAPS if cfg != null else []
-	var card_count: int = maxi(1, maps_list.size())
+	var visible_slots: int = 6
 	var gap: float = 10.0
-	var card_w: float = (pw - 44.0 - gap * (card_count - 1)) / float(card_count)
-	var card_y: float = 82.0 + prev_h + 16.0
+	var strip_w: float = pw - 44.0
+	var card_w: float = floorf((strip_w - gap * float(visible_slots - 1)) / float(visible_slots))
+	var card_y: float = 82.0 + prev_h + 14.0
 	var card_h: float = 92.0
+
+	var card_scroll := ScrollContainer.new()
+	card_scroll.name = "MapCardScroll"
+	card_scroll.position = Vector2(22.0, card_y)
+	card_scroll.size = Vector2(strip_w, card_h + 12.0)
+	card_scroll.clip_contents = true
+	card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	card_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	win.add_child(card_scroll)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", int(gap))
+	hbox.mouse_filter = Control.MOUSE_FILTER_PASS
+	card_scroll.add_child(hbox)
 
 	for i in maps_list.size():
 		var m: Dictionary = maps_list[i]
 		var m_id: int = int(m["id"])
 		var m_name: String = str(m["name"])
 		var m_bg: String = str(m.get("bg", ""))
+		if m_id > 0:
+			var tier_bg: String = MapLoader.backdrop_path(m_id, preset)
+			if ResourceLoader.exists(tier_bg):
+				m_bg = tier_bg
 
 		var card := Panel.new()
-		card.position = Vector2(22.0 + i * (card_w + gap), card_y)
+		card.custom_minimum_size = Vector2(card_w, card_h)
 		card.size = Vector2(card_w, card_h)
+		card.clip_contents = true
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		card.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 3, _Theme.INK, Vector2.ZERO))
-		win.add_child(card)
+		hbox.add_child(card)
+
+		var img_clip := Control.new()
+		img_clip.position = Vector2(3.0, 3.0)
+		img_clip.size = Vector2(card_w - 6.0, card_h - 30.0)
+		img_clip.clip_contents = true
+		img_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(img_clip)
 
 		if m_bg != "" and ResourceLoader.exists(m_bg):
 			var tr := TextureRect.new()
 			tr.texture = load(m_bg) as Texture2D
-			tr.position = Vector2(3.0, 3.0)
-			tr.size = Vector2(card_w - 6.0, card_h - 30.0)
+			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			tr.clip_contents = true
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			card.add_child(tr)
+			img_clip.add_child(tr)
 		else:
 			var r_bg := ColorRect.new()
 			r_bg.color = _Theme.VERMILION
-			r_bg.position = Vector2(3.0, 3.0)
-			r_bg.size = Vector2(card_w - 6.0, card_h - 30.0)
+			r_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 			r_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			card.add_child(r_bg)
+			img_clip.add_child(r_bg)
 			var q := Label.new()
 			q.text = "?"
 			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			q.size = r_bg.size
+			q.set_anchors_preset(Control.PRESET_FULL_RECT)
 			q.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_Theme.style_label(q, 38, _Theme.OCHRE, true, 3, _Theme.INK)
 			r_bg.add_child(q)

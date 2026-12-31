@@ -958,7 +958,7 @@ func attach_deheal_fx() -> void:
 	fx.add_to_group("vfx")
 	u._deheal_fx = fx
 	var dh_k: float = HdAssets.atlas_scale(atlas)
-	var dh_filter: int = HdAssets.desired_filter(u.get_node_or_null("/root/GraphicsManager"), true)
+	var dh_filter: CanvasItem.TextureFilter = HdAssets.desired_filter(u.get_node_or_null("/root/GraphicsManager"), true)
 	for off in spec.get("sprite_offsets", []):
 		var spr := AnimatedSprite2D.new()
 		spr.sprite_frames = sf

@@ -563,7 +563,7 @@ func _apply_baked_map_tier() -> void:
 	var chunks: Array = MapLoader.baked_chunks(map_id, preset)
 	if chunks.is_empty():
 		chunks = MapLoader.baked_chunks(map_id, "low")
-	var tex_filter: int = CanvasItem.TEXTURE_FILTER_NEAREST if preset == "low" else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var tex_filter: CanvasItem.TextureFilter = CanvasItem.TEXTURE_FILTER_NEAREST if preset == "low" else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for i in range(chunks.size()):
 		var c: Dictionary = chunks[i]
 		var path: String = str(c["path"])
@@ -647,7 +647,7 @@ func _on_tower_died(tower: BattleCharacter) -> void:
 		if is_instance_valid(s) and s.role != "Frog":
 			s.tower_kills += 1
 			if hud != null:
-				hud.report_kill(s.unit_name, "Tower", s.kill_num, true)
+				hud.report_kill(s.unit_name, "Tower", s.kill_num, true, s.team)
 	if hud != null:
 		hud.mark_tower_destroyed(tower)
 	_towers[tower.team].erase(tower)
@@ -725,7 +725,7 @@ func _report_kill(who: BattleCharacter) -> void:
 		return
 	var hud := _hud()
 	if hud != null:
-		hud.report_kill(s.unit_name, who.unit_name, s.kill_num, false)
+		hud.report_kill(s.unit_name, who.unit_name, s.kill_num, false, s.team)
 
 func _on_died(who: BattleCharacter) -> void:
 	if _finished or who == null:

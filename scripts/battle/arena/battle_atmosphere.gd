@@ -224,28 +224,45 @@ func apply_graphics() -> void:
 		return
 	var level := "light"
 	var fg_on := false
+	var cg_style := "natural"
+	var bright := 1.0
 	if _gm != null and is_instance_valid(_gm):
 		level = str(_gm.get("map_atmosphere_level"))
 		fg_on = bool(_gm.get("foreground_parallax"))
+		cg_style = str(_gm.get("color_grading"))
+		bright = clampf(float(_gm.get("brightness")), 0.70, 1.30)
 	_mode_level = level
 	_fx_fg = fg_on and level == "full"
 
 	var active: bool = level != "off"
 	var is_hd: bool = level == "full"
+	var gmode: int = 0
+	match cg_style:
+		"vivid":
+			gmode = 1
+		"cinematic":
+			gmode = 2
+		"manga_ink":
+			gmode = 3
+		_:
+			gmode = 0
+
+	var grade_active: bool = (gmode != 0) or absf(bright - 1.0) >= 0.005
 
 	if _layer != null and is_instance_valid(_layer):
-		_layer.visible = active
+		_layer.visible = active or grade_active
 
 	if _grade_rect != null and is_instance_valid(_grade_rect):
-		_grade_rect.visible = active
+		_grade_rect.visible = grade_active
 		if _grade_mat != null:
-			var scale_k: float = 1.0 if is_hd else 0.65
+			_grade_mat.set_shader_parameter("grading_mode", gmode)
+			_grade_mat.set_shader_parameter("brightness", bright)
 			_grade_mat.set_shader_parameter("tint_color", _profile["tint_color"])
-			_grade_mat.set_shader_parameter("tint_strength", float(_profile["tint_strength"]) * scale_k)
+			_grade_mat.set_shader_parameter("tint_strength", float(_profile["tint_strength"]))
 			_grade_mat.set_shader_parameter("vignette_color", _profile["vignette_color"])
-			_grade_mat.set_shader_parameter("vignette_strength", float(_profile["vignette_strength"]) * scale_k)
+			_grade_mat.set_shader_parameter("vignette_strength", float(_profile["vignette_strength"]))
 			_grade_mat.set_shader_parameter("fog_color", _profile["fog_color"])
-			_grade_mat.set_shader_parameter("fog_strength", float(_profile["fog_strength"]) * (1.0 if is_hd else 0.5))
+			_grade_mat.set_shader_parameter("fog_strength", float(_profile["fog_strength"]))
 
 	if _beams_root != null and is_instance_valid(_beams_root):
 		_beams_root.visible = is_hd
