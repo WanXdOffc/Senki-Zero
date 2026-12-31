@@ -1,74 +1,104 @@
-# Naruto Senki — Godot 4 port
+# Naruto Senki — Godot 4 Edition
 
-A fan-made, non-commercial remake of **Naruto Senki** (Cysenki / Cocos2d-x) rebuilt in
-**Godot 4.7**. Not maintained anymore.
+A fan-made, non-commercial **2D/2.5D side-scrolling Arena Brawler / MOBA** remake and continued development of **Naruto Senki** (originally built in Cocos2d-x), powered by **Godot 4.7** for **Windows Desktop** and **Android**.
 
-## Requirements
+---
 
-- **Godot 4.7** (standard build; .NET not required)
-- Desktop uses the *Forward Plus* renderer; mobile uses *GL Compatibility*.
+## Current Features
 
-## Running
+- **5 Game Modes**:
+  - **1 VS 1**, **3 VS 3** *(Classic)*, and **4 VS 4** — each supporting selectable **Normal** and **Hardcore** difficulty:
+    - *Normal*: Standard 15s Frog waves and classic BGM.
+    - *Hardcore*: Accelerated 7.5s Frog waves, rotating battle BGM playlist, Guardian defense, higher rank/coin rewards (`SR`–`SSSR`), and coordinated team AI (`AIDirector`) in `3v3` and `4v4`.
+  - **Deathmatch (4 VS 4)** — Randomized hero swap on every respawn; first team to 15 kills wins.
+  - **Training Mode** — 1v1 practice arena with a collapsible **Training Panel** (`NO CD`, `SPEED`, `FULL CKR`, `MAX LV`, `+3000 COIN`, `HEAL / RESET`, and `DUMMY: IDLE / ATTACK`) without affecting saved coins or win records.
+- **36 Playable Characters** with character-specific mechanics, permanent/temporary transformations (e.g., Sage/Rikudo Naruto, Immortal Sasuke, Nagato, Eight Gates Lee), summons (*Kuchiyose*), puppets (*Kugutsu*), and custom AI.
+- **Combat & Progression**: Level 1–6 scaling, 2.5D hit/air-juggle physics, Chakra & Ougi Cut-In animations, 9-item **Gear Shop**, kill/streak announcer, minimap, and local save/ranking persistence.
+- **Cross-Platform Controls**: Full keyboard bindings (`WASD`, `J/U/I/O/K/H/L`, `Esc`, `F11`) and mobile virtual joystick/buttons with an in-game **Control Layout Editor** and adjustable button scaling.
 
-Open the project folder in Godot and press **F5**, or from a terminal:
+---
+
+## Running & Building
+
+### Requirements
+- **Godot 4.7** (standard build; .NET is not required).
+- Desktop uses the **Forward Plus** renderer; mobile uses **GL Compatibility**.
+
+### Running Locally
+Open the project folder in Godot and press **F5**, or run from a terminal:
 
 ```sh
-godot --path . --editor     # open the editor
+godot --path . --editor     # open in the Godot editor
 godot --path .              # run the game
 ```
 
 The main scene is `res://scenes/start_menu.tscn`.
 
-## Project layout
+### Exporting
+`export_presets.cfg` includes two presets (excluding `build/`, `tools/`, `addons/YATI/`, `.idea/`, `.git/`, and `*.md`):
+- **Windows Desktop** (`x86_64`) → `build/windows/NarutoSenki.exe`
+- **Android** (`armeabi-v7a` & `arm64-v8a`, package id `cy.narutosenki.game`) → `../NarutoSenkiCy.apk`
 
-```
-assets/    atlases, SpriteFrames, audio, fonts, maps, unit data (.tres/.json)
-scenes/    battle, start menu, character select, settings, credits, ...
+> **Android Signing Note**: No keystore is committed in this repository. Debug APKs work out of the box using Godot's auto-generated debug keystore; for release builds, configure your own keystore under *Editor → Export → Android*. If installing a locally signed APK over a previous build, uninstall the old app first to avoid `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+
+---
+
+## Project Layout
+
+```text
+assets/              Atlases, SpriteFrames, audio, fonts, maps, unit data (.tres/.json)
+scenes/              Lightweight .tscn roots (start menu, mode/hero select, load, battle, etc.)
 scripts/
-  battle/  combat state machine, AI, HUD, per-hero overrides
-  data/    save profile, audio manager, string tables, static game tables
-  ui/      menus, layers, screens
-tools/     asset pipeline and in-editor maintenance scripts (not shipped)
-addons/    YATI — Tiled map importer (editor plugin)
+  battle/            Combat state machine, AI, HUD, Gear Shop, per-hero overrides
+  data/              Save profile, audio manager, localization strings, static tables
+  ui/                Menus, difficulty selector, pause/layout editor, screen transitions
+tools/               Asset import pipeline & maintenance scripts (excluded from exports)
+addons/YATI/         Tiled (.tmx) map importer editor plugin
 ```
 
-## Exporting
+For a deep-dive technical breakdown of the architecture and subsystems, see [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md).
 
-`export_presets.cfg` contains two presets:
+---
 
-- **Windows Desktop** → `build/windows/NarutoSenki.exe`
-- **Android** → `../NarutoSenkiCy.apk`, package id `cy.narutosenki.game`
+## Development Roadmap
 
-Both presets exclude `build/`, `tools/`, `addons/YATI/`, `.idea/`, `.git/` and `*.md`
-from the exported package.
+- [x] **Phase 1 — Mode Cleanup, Difficulty System & Training Mode**
+  - Removed deprecated/unused modes (`all_vs_all`, `clone`, standalone `hardcore`).
+  - Converted **Hardcore** into a selectable difficulty (*Normal / Hardcore*) for `1v1`, `3v3`, and `4v4` (with `AIDirector` enabled for team Hardcore matches).
+  - Rebuilt HyperCore tools into a dedicated **Training Mode** with a collapsible practice panel.
+  - Fixed AI skill-readiness combat point evaluation bug.
+- [ ] **Phase 2 — Modular Refactoring & Low-RAM Android Optimization**
+  - Break down monolithic scripts (`battle_character.gd` and `battle_overrides.gd`) into modular components.
+  - Optimize asset/memory management (`UnitLoader` cache eviction) for 4 GB RAM Android devices.
+- [ ] **Phase 3 — 2D Story Mode & Local Save Management**
+  - Implement a 2D **Story Mode** featuring dialogue cutscenes, scripted battles, and character unlock progression.
+  - Add local Save/Database management tools (Export, Import, and Reset save data).
+- [ ] **Phase 4 — Roster Expansion & Asset Pipeline Upgrade**
+  - Expand playable roster (unlocking Form/Guardian characters, updated asset import pipeline, and shader-based character variants).
+- [ ] **Phase 5 — Long-Term Exploration**
+  - Explore Online / LAN Multiplayer architecture and data synchronization.
 
-The Android keystore is **not** stored in this repository — configure it in
-*Editor → Export → Android* on the machine that builds the release.
+---
 
-### Building it yourself
+## Changelog
 
-You do **not** need anyone else's keystore. No signing material is committed here.
+See [CHANGELOG.md](./CHANGELOG.md) for a detailed history of changes and updates.
 
-- **Desktop:** nothing to sign.
-- **Android debug build:** works with zero setup. Godot generates a debug
-  keystore on first export at `%APPDATA%\Godot\keystores\debug.keystore`
-  (store/key password `yourpassword`).
-- **Android release build:** generate your own keystore and point the preset at
-  it, or tick *Use Debug Keystore* in the export dialog.
+---
 
-Every machine generates its own debug key, so an APK you build locally is signed
-differently from the one on the Releases page. Android will refuse to update over
-it (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) — uninstall the old copy first.
+## Credits & Acknowledgments
 
+- **Original Game Creators**:
+  - **Zakume** — Original creator of *Naruto Senki* (Cocos2d-x).
+  - **RE (Real-RE)** — Unofficial engine additions and *Naruto Senki V2* enhancements.
+- **Godot Port & Third-Party Tools**:
+  - **Cy** — Original Godot 4.7 port (*Cysenki* / `Naruto Senki — Godot 4 port`) and Cocos2d-x asset conversion pipeline (`tools/cocos_import/`).
+  - **Roland Helmerichs** — Author of the **YATI** (`addons/YATI`, v1.7.1) Tiled map importer plugin for Godot.
+- **Current Developer / Fork Maintainer**:
+  - **WanXdOffc** — Continued development, codebase refactoring, Difficulty & Training Mode systems, upcoming Story Mode, and new features.
 
-## Credits & legal
+---
 
-This is an individual, independent **fan game** made strictly for non-commercial use.
-All characters, images, music and designs belong to their respective owners —
-**Bandai Namco** and **Masashi Kishimoto**. No copyright infringement is intended.
+## Disclaimer
 
-Unofficial engine additions are credited to **Zakume** and **RE (Real-RE)**.
-The project was ported from the Cocos2d-x source tree using the converters in
-`tools/cocos_import/`.
-
-`addons/YATI` is third-party (Roland Helmerichs) and retains its own authorship.
+This is an independent, **non-commercial fan game** created strictly for educational and entertainment purposes. All characters, artwork, music, and designs belong to their respective owners — **Bandai Namco** and **Masashi Kishimoto**. No copyright infringement is intended.
