@@ -156,7 +156,8 @@ func hit_width() -> float:
 			and spr.sprite_frames.has_animation(spr.animation):
 		var tex: Texture2D = spr.sprite_frames.get_frame_texture(spr.animation, spr.frame)
 		if tex != null:
-			return maxf(float(u.body_w), float(tex.get_width()))
+			var sc: float = maxf(1.0, float(u._hd_scale))
+			return maxf(float(u.body_w), float(tex.get_width()) / sc)
 	return float(u.body_w)
 
 func x_overlap(attacker: Node2D) -> bool:
@@ -870,6 +871,9 @@ func attach_buff_aura(aura_name: String) -> void:
 	aura.name = "BuffAura"
 	aura.sprite_frames = sf
 	aura.centered = false
+	var aura_k: float = HdAssets.atlas_scale(atlas)
+	aura.scale = Vector2.ONE / aura_k
+	aura.texture_filter = HdAssets.desired_filter(u.get_node_or_null("/root/GraphicsManager"), true)
 	aura.z_index = 1
 	aura.position = Vector2(0.0, float(spec.get("offset_y", 0.0)))
 	u.add_child(aura)
@@ -953,10 +957,14 @@ func attach_deheal_fx() -> void:
 	u.add_child(fx)
 	fx.add_to_group("vfx")
 	u._deheal_fx = fx
+	var dh_k: float = HdAssets.atlas_scale(atlas)
+	var dh_filter: int = HdAssets.desired_filter(u.get_node_or_null("/root/GraphicsManager"), true)
 	for off in spec.get("sprite_offsets", []):
 		var spr := AnimatedSprite2D.new()
 		spr.sprite_frames = sf
 		spr.centered = false
+		spr.scale = Vector2.ONE / dh_k
+		spr.texture_filter = dh_filter
 		spr.position = Vector2(float(off[0]), float(off[1]))
 		fx.add_child(spr)
 		spr.frame_changed.connect(sync_deheal_sprite.bind(spr))

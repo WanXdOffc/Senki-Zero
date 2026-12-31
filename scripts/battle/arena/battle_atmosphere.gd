@@ -31,6 +31,9 @@ const PROFILES := {
 		"fg_color": Color("#0D170E"),
 		"fg_alpha": 0.72,
 		"fg_style": "foliage",
+		"rim_color": Color("#FFF2B8"),
+		"rim_strength": 0.32,
+		"rim_dir": Vector2(-0.55, -0.83),
 	},
 	# 2: Hidden Rain (dark teal pillared water bridge)
 	2: {
@@ -59,6 +62,9 @@ const PROFILES := {
 		"fg_color": Color("#090F15"),
 		"fg_alpha": 0.78,
 		"fg_style": "industrial",
+		"rim_color": Color("#A8D4F5"),
+		"rim_strength": 0.36,
+		"rim_dir": Vector2(0.15, -0.98),
 	},
 	# 3: Sunagakure Canyon (bright desert sandstone cliffs & blue sky)
 	3: {
@@ -87,6 +93,9 @@ const PROFILES := {
 		"fg_color": Color("#1C130A"),
 		"fg_alpha": 0.70,
 		"fg_style": "cliff",
+		"rim_color": Color("#FFE099"),
+		"rim_strength": 0.38,
+		"rim_dir": Vector2(0.60, -0.80),
 	},
 	# 4: Akatsuki Hideout (dark crimson cavern with glowing amber torches)
 	4: {
@@ -115,6 +124,9 @@ const PROFILES := {
 		"fg_color": Color("#130808"),
 		"fg_alpha": 0.80,
 		"fg_style": "cavern",
+		"rim_color": Color("#FF8E47"),
+		"rim_strength": 0.42,
+		"rim_dir": Vector2(-0.70, -0.71),
 	},
 	# 5: Land of Iron (snowy pass with brown rock & stuck swords)
 	5: {
@@ -143,6 +155,9 @@ const PROFILES := {
 		"fg_color": Color("#0E151C"),
 		"fg_alpha": 0.72,
 		"fg_style": "snow",
+		"rim_color": Color("#D8EEFF"),
+		"rim_strength": 0.36,
+		"rim_dir": Vector2(0.35, -0.93),
 	},
 }
 
@@ -167,6 +182,14 @@ var _last_vp: Vector2 = Vector2.ZERO
 var _gm: Node = null
 var _mode_level: String = "off"
 var _fx_fg: bool = false
+
+static func rim_light_for_map(map_id: int) -> Dictionary:
+	var p: Dictionary = PROFILES.get(clampi(map_id, 1, 5), PROFILES[1])
+	return {
+		"color": p.get("rim_color", Color("#FFF2B8")),
+		"strength": float(p.get("rim_strength", 0.32)),
+		"dir": p.get("rim_dir", Vector2(-0.55, -0.83)),
+	}
 
 func setup(battle: Node2D, map_id: int) -> void:
 	cleanup()

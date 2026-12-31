@@ -1,0 +1,1079 @@
+{
+  "version": 3,
+  "model": "hybrid_xbr2_body_esrgan_fx",
+  "max_dim": 4096,
+  "mode": "all_xbr_plus_fx",
+  "assets": {
+    "res://assets/atlas/Unit/Ninja/Asuma/Asuma_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 1968,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 13,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Chiyo/Chiyo_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 880,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 7,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Choji/Choji_Skill.png": {
+      "orig_w": 2048,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 448,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 6,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Deidara/Deidara_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 2048,
+      "hd_h": 816,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 25,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Gaara/Gaara_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1856,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 41,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Hidan/Hidan_Skill.png": {
+      "orig_w": 1024,
+      "orig_h": 256,
+      "hd_w": 512,
+      "hd_h": 544,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 7,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Hinata/Hinata_Skill.png": {
+      "orig_w": 2048,
+      "orig_h": 256,
+      "hd_w": 3072,
+      "hd_h": 368,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 7,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Hiruzen/Hiruzen_Skill.png": {
+      "orig_w": 2048,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 768,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 12,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Ino/Ino_Skill.png": {
+      "orig_w": 128,
+      "orig_h": 64,
+      "hd_w": 256,
+      "hd_h": 112,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 2,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Itachi/Itachi_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 3072,
+      "hd_h": 1232,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 22,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Jiraiya/Jiraiya_Skill.png": {
+      "orig_w": 512,
+      "orig_h": 128,
+      "hd_w": 512,
+      "hd_h": 224,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 6,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Jugo/Jugo_Skill.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 400,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 6,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Kakashi/Kakashi_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 3072,
+      "hd_h": 448,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 25,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Kankuro/Kankuro_Skill.png": {
+      "orig_w": 2048,
+      "orig_h": 128,
+      "hd_w": 512,
+      "hd_h": 720,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 10,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Karin/Karin_Skill.png": {
+      "orig_w": 512,
+      "orig_h": 256,
+      "hd_w": 512,
+      "hd_h": 592,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 5,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Kimimaro/Kimimaro_Skill.png": {
+      "orig_w": 512,
+      "orig_h": 64,
+      "hd_w": 128,
+      "hd_h": 608,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 10,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Kisame/Kisame_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1024,
+      "hd_h": 1888,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 20,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Konan/Konan_Skill.png": {
+      "orig_w": 2048,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 592,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 13,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Lee/Lee_Skill.png": {
+      "orig_w": 512,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 224,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 3,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Minato/Minato_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 4096,
+      "hd_h": 1696,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 26,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Naruto/Naruto_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 1296,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 24,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Neji/Neji_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1024,
+      "hd_h": 1408,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 13,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Orochimaru/Orochimaru_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 2064,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 18,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Pain/Pain_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 3072,
+      "hd_h": 496,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 31,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Sai/Sai_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1040,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 28,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Sakura/Sakura_Skill.png": {
+      "orig_w": 2048,
+      "orig_h": 256,
+      "hd_w": 512,
+      "hd_h": 1568,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 7,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Sasuke/Sasuke_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 3072,
+      "hd_h": 1344,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 24,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Shikamaru/Shikamaru_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 1536,
+      "hd_h": 960,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 32,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Shino/Shino_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 1408,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 31,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Suigetsu/Suigetsu_Skill.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 1536,
+      "hd_h": 176,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 17,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Tenten/Tenten_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1456,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 18,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Tobi/Tobi_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 512,
+      "hd_h": 2704,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 25,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Tobirama/Tobirama_Skill.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 1232,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 28,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Ninja/Tsunade/Tsunade_Skill.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 256,
+      "hd_h": 704,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 6,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Effects/DamageEffect.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 512,
+      "hd_h": 496,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 18,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Effects/Shadows.png": {
+      "orig_w": 64,
+      "orig_h": 64,
+      "hd_w": 128,
+      "hd_h": 80,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 1,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Effects/SkillEffect.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 2384,
+      "scale": 2.0,
+      "repacked": true,
+      "frame_count": 87,
+      "temp_sheets": 1
+    },
+    "res://assets/atlas/Unit/Frog/FemalePainFrog.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 256,
+      "hd_h": 656,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 13
+    },
+    "res://assets/atlas/Unit/Frog/IzumoFrog.png": {
+      "orig_w": 1024,
+      "orig_h": 64,
+      "hd_w": 256,
+      "hd_h": 560,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 13
+    },
+    "res://assets/atlas/Unit/Frog/KakashiFrog.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 512,
+      "hd_h": 352,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 13
+    },
+    "res://assets/atlas/Unit/Frog/KotetsuFrog.png": {
+      "orig_w": 1024,
+      "orig_h": 64,
+      "hd_w": 512,
+      "hd_h": 336,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 13
+    },
+    "res://assets/atlas/Unit/Frog/ObitoFrog.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 256,
+      "hd_h": 640,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 13
+    },
+    "res://assets/atlas/Unit/Frog/PainFrog.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 256,
+      "hd_h": 656,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 13
+    },
+    "res://assets/atlas/Unit/Guardian/Han/Han.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1760,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 47
+    },
+    "res://assets/atlas/Unit/Guardian/Roshi/Roshi.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 1424,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 53
+    },
+    "res://assets/atlas/Unit/Kuchiyose/Akamaru/Akamaru.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 784,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 21
+    },
+    "res://assets/atlas/Unit/Kuchiyose/Centipede/Centipede.png": {
+      "orig_w": 2048,
+      "orig_h": 128,
+      "hd_w": 2048,
+      "hd_h": 384,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 13
+    },
+    "res://assets/atlas/Unit/Kuchiyose/DogWall/DogWall.png": {
+      "orig_w": 512,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 256,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 5
+    },
+    "res://assets/atlas/Unit/Kuchiyose/Kurama/Kurama.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 1712,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 9
+    },
+    "res://assets/atlas/Unit/Kuchiyose/Slug/Slug.png": {
+      "orig_w": 512,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 192,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 3
+    },
+    "res://assets/atlas/Unit/Kugutsu/Karasu/Karasu.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 256,
+      "hd_h": 1168,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 18
+    },
+    "res://assets/atlas/Unit/Kugutsu/MaskFuton/MaskFuton.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 2048,
+      "hd_h": 544,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 10
+    },
+    "res://assets/atlas/Unit/Kugutsu/MaskKaton/MaskKaton.png": {
+      "orig_w": 2048,
+      "orig_h": 128,
+      "hd_w": 3072,
+      "hd_h": 256,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 10
+    },
+    "res://assets/atlas/Unit/Kugutsu/MaskRaiton/MaskRaiton.png": {
+      "orig_w": 2048,
+      "orig_h": 128,
+      "hd_w": 3072,
+      "hd_h": 224,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 10
+    },
+    "res://assets/atlas/Unit/Kugutsu/Parents/Parents.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 2048,
+      "hd_h": 816,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 25
+    },
+    "res://assets/atlas/Unit/Kugutsu/Sanshouuo/Sanshouuo.png": {
+      "orig_w": 2048,
+      "orig_h": 64,
+      "hd_w": 1024,
+      "hd_h": 288,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 9
+    },
+    "res://assets/atlas/Unit/Kugutsu/Saso/Saso.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 3072,
+      "hd_h": 336,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 24
+    },
+    "res://assets/atlas/Unit/Ninja/AnimalPath/AnimalPath.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 416,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 16
+    },
+    "res://assets/atlas/Unit/Ninja/Asuma/Asuma.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 3072,
+      "hd_h": 1312,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 69
+    },
+    "res://assets/atlas/Unit/Ninja/AsuraPath/AsuraPath.png": {
+      "orig_w": 1024,
+      "orig_h": 128,
+      "hd_w": 512,
+      "hd_h": 608,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 15
+    },
+    "res://assets/atlas/Unit/Ninja/Chiyo/Chiyo.png": {
+      "orig_w": 4096,
+      "orig_h": 2048,
+      "hd_w": 4096,
+      "hd_h": 3296,
+      "scale": 1.5,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 91
+    },
+    "res://assets/atlas/Unit/Ninja/Choji/Choji.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 2048,
+      "hd_h": 2656,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 86
+    },
+    "res://assets/atlas/Unit/Ninja/Deidara/Deidara.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1792,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 84
+    },
+    "res://assets/atlas/Unit/Ninja/Gaara/Gaara.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1024,
+      "hd_h": 2800,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 76
+    },
+    "res://assets/atlas/Unit/Ninja/Hidan/Hidan.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 4096,
+      "hd_h": 1168,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 84
+    },
+    "res://assets/atlas/Unit/Ninja/Hinata/Hinata.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 2096,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 117
+    },
+    "res://assets/atlas/Unit/Ninja/Hiruzen/Hiruzen.png": {
+      "orig_w": 4096,
+      "orig_h": 1024,
+      "hd_w": 4096,
+      "hd_h": 2560,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 94
+    },
+    "res://assets/atlas/Unit/Ninja/ImmortalSasuke/ImmortalSasuke.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1024,
+      "hd_h": 3152,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 89
+    },
+    "res://assets/atlas/Unit/Ninja/Ino/Ino.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 2304,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 94
+    },
+    "res://assets/atlas/Unit/Ninja/Itachi/Itachi.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 2112,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 84
+    },
+    "res://assets/atlas/Unit/Ninja/Jiraiya/Jiraiya.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 2448,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 76
+    },
+    "res://assets/atlas/Unit/Ninja/Jugo/Jugo.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 2048,
+      "hd_h": 2384,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 92
+    },
+    "res://assets/atlas/Unit/Ninja/Kakashi/Kakashi.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 2048,
+      "hd_h": 2848,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 87
+    },
+    "res://assets/atlas/Unit/Ninja/Kakuzu/Kakuzu.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1024,
+      "hd_h": 2432,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 74
+    },
+    "res://assets/atlas/Unit/Ninja/Kankuro/Kankuro.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1024,
+      "hd_h": 1472,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 56
+    },
+    "res://assets/atlas/Unit/Ninja/Karin/Karin.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1808,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 80
+    },
+    "res://assets/atlas/Unit/Ninja/Kiba/Kiba.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1024,
+      "hd_h": 3872,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 82
+    },
+    "res://assets/atlas/Unit/Ninja/Kimimaro/Kimimaro.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 4096,
+      "hd_h": 688,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 77
+    },
+    "res://assets/atlas/Unit/Ninja/Kisame/Kisame.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 2048,
+      "hd_h": 2336,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 74
+    },
+    "res://assets/atlas/Unit/Ninja/Konan/Konan.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 2032,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 86
+    },
+    "res://assets/atlas/Unit/Ninja/Lee/Lee.png": {
+      "orig_w": 4096,
+      "orig_h": 1024,
+      "hd_w": 4096,
+      "hd_h": 2288,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 115
+    },
+    "res://assets/atlas/Unit/Ninja/Minato/Minato.png": {
+      "orig_w": 4096,
+      "orig_h": 1024,
+      "hd_w": 4096,
+      "hd_h": 3824,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 127
+    },
+    "res://assets/atlas/Unit/Ninja/Nagato/Nagato.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1024,
+      "hd_h": 1520,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 85
+    },
+    "res://assets/atlas/Unit/Ninja/NarakaPath/NarakaPath.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 1024,
+      "hd_h": 736,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 34
+    },
+    "res://assets/atlas/Unit/Ninja/Naruto/Naruto.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 3392,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 90
+    },
+    "res://assets/atlas/Unit/Ninja/Neji/Neji.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 2048,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 104
+    },
+    "res://assets/atlas/Unit/Ninja/Orochimaru/Orochimaru.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1504,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 78
+    },
+    "res://assets/atlas/Unit/Ninja/Pain/Pain.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 512,
+      "hd_h": 3168,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 84
+    },
+    "res://assets/atlas/Unit/Ninja/RikudoNaruto/RikudoNaruto.png": {
+      "orig_w": 4096,
+      "orig_h": 1024,
+      "hd_w": 4096,
+      "hd_h": 2128,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 97
+    },
+    "res://assets/atlas/Unit/Ninja/RockLee/RockLee.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 512,
+      "hd_h": 3552,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 41
+    },
+    "res://assets/atlas/Unit/Ninja/SageJiraiya/SageJiraiya.png": {
+      "orig_w": 4096,
+      "orig_h": 1024,
+      "hd_w": 3072,
+      "hd_h": 3152,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 83
+    },
+    "res://assets/atlas/Unit/Ninja/SageNaruto/SageNaruto.png": {
+      "orig_w": 4096,
+      "orig_h": 1024,
+      "hd_w": 3072,
+      "hd_h": 4080,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 108
+    },
+    "res://assets/atlas/Unit/Ninja/Sai/Sai.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1024,
+      "hd_h": 2896,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 73
+    },
+    "res://assets/atlas/Unit/Ninja/Sakura/Sakura.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 992,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 110
+    },
+    "res://assets/atlas/Unit/Ninja/Sasuke/Sasuke.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1664,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 105
+    },
+    "res://assets/atlas/Unit/Ninja/Shikamaru/Shikamaru.png": {
+      "orig_w": 4096,
+      "orig_h": 128,
+      "hd_w": 2048,
+      "hd_h": 464,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 63
+    },
+    "res://assets/atlas/Unit/Ninja/Shino/Shino.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 2544,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 65
+    },
+    "res://assets/atlas/Unit/Ninja/Suigetsu/Suigetsu.png": {
+      "orig_w": 4096,
+      "orig_h": 512,
+      "hd_w": 1536,
+      "hd_h": 2320,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 103
+    },
+    "res://assets/atlas/Unit/Ninja/Tenten/Tenten.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1936,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 91
+    },
+    "res://assets/atlas/Unit/Ninja/Tobi/Tobi.png": {
+      "orig_w": 4096,
+      "orig_h": 1024,
+      "hd_w": 3072,
+      "hd_h": 3344,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 98
+    },
+    "res://assets/atlas/Unit/Ninja/Tobirama/Tobirama.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 1536,
+      "hd_h": 1856,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 102
+    },
+    "res://assets/atlas/Unit/Ninja/Tsunade/Tsunade.png": {
+      "orig_w": 4096,
+      "orig_h": 256,
+      "hd_w": 2048,
+      "hd_h": 1248,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 108
+    },
+    "res://assets/atlas/Unit/Tower/Tower1.png": {
+      "orig_w": 256,
+      "orig_h": 256,
+      "hd_w": 256,
+      "hd_h": 528,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 2
+    },
+    "res://assets/atlas/Unit/Tower/Tower2.png": {
+      "orig_w": 256,
+      "orig_h": 256,
+      "hd_w": 256,
+      "hd_h": 528,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 2
+    },
+    "res://assets/atlas/Unit/Tower/Tower3.png": {
+      "orig_w": 256,
+      "orig_h": 256,
+      "hd_w": 256,
+      "hd_h": 640,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 2
+    },
+    "res://assets/atlas/Unit/Tower/Tower4.png": {
+      "orig_w": 256,
+      "orig_h": 256,
+      "hd_w": 256,
+      "hd_h": 704,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 2
+    },
+    "res://assets/atlas/Unit/Tower/Tower5.png": {
+      "orig_w": 256,
+      "orig_h": 256,
+      "hd_w": 256,
+      "hd_h": 704,
+      "scale": 2.0,
+      "repacked": true,
+      "method": "xbr2",
+      "frame_count": 2
+    }
+  },
+  "skipped": []
+}

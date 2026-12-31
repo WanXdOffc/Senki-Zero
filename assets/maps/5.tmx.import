@@ -2,7 +2,7 @@
 
 importer="YATI"
 type="PackedScene"
-uid="uid://dxjv1w4d6k3oi"
+uid="uid://cxgammunrkrlr"
 path="res://.godot/imported/5.tmx-8576b16f0f2423afbd87adee583d54d9.tscn"
 
 [deps]
@@ -20,5 +20,5 @@ no_alternative_tiles=false
 map_wangset_to_terrain=false
 custom_data_prefix="data_"
 tiled_project_file=""
-post_processor="res://tools/tiled/map_post_process.gd"
+post_processor=""
 save_tileset_to=""

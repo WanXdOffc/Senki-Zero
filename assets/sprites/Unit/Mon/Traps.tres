@@ -4,55 +4,55 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1"]
 atlas = ExtResource("1")
-region = Rect2(67, 226, 39, 60)
+region = Rect2(1216, 2020, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_2"]
 atlas = ExtResource("1")
-region = Rect2(108, 226, 39, 60)
+region = Rect2(1298, 2020, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_3"]
 atlas = ExtResource("1")
-region = Rect2(149, 226, 39, 60)
+region = Rect2(1380, 2020, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_4"]
 atlas = ExtResource("1")
-region = Rect2(190, 226, 39, 60)
+region = Rect2(4, 2160, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_5"]
 atlas = ExtResource("1")
-region = Rect2(231, 226, 39, 60)
+region = Rect2(86, 2160, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6"]
 atlas = ExtResource("1")
-region = Rect2(272, 226, 39, 60)
+region = Rect2(168, 2160, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7"]
 atlas = ExtResource("1")
-region = Rect2(313, 226, 39, 60)
+region = Rect2(250, 2160, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_8"]
 atlas = ExtResource("1")
-region = Rect2(354, 226, 39, 60)
+region = Rect2(332, 2160, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_9"]
 atlas = ExtResource("1")
-region = Rect2(67, 226, 39, 60)
+region = Rect2(1216, 2020, 78, 120)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_10"]
 atlas = ExtResource("1")
-region = Rect2(3038, 127, 100, 80)
+region = Rect2(490, 1838, 200, 160)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_11"]
 atlas = ExtResource("1")
-region = Rect2(3140, 127, 100, 80)
+region = Rect2(694, 1838, 200, 160)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_12"]
 atlas = ExtResource("1")
-region = Rect2(3242, 127, 100, 80)
+region = Rect2(898, 1838, 200, 160)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_13"]
 atlas = ExtResource("1")
-region = Rect2(3344, 127, 100, 80)
+region = Rect2(1102, 1838, 200, 160)
 
 [resource]
 animations = [{

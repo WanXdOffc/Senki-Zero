@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "maps": {
+    "1": {
+      "orig_w": 3072,
+      "orig_h": 320,
+      "low": [
+        {
+          "path": "res://assets/maps_baked/low/map1.png",
+          "x": 0,
+          "w": 3072,
+          "h": 320
+        }
+      ],
+      "med": [
+        {
+          "path": "res://assets/maps_baked/med/map1_c0.png",
+          "x": 0,
+          "w": 1536,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/med/map1_c1.png",
+          "x": 1536,
+          "w": 1536,
+          "h": 320
+        }
+      ],
+      "hd": [
+        {
+          "path": "res://assets/maps_baked/hd/map1_c0.png",
+          "x": 0,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map1_c1.png",
+          "x": 1024,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map1_c2.png",
+          "x": 2048,
+          "w": 1024,
+          "h": 320
+        }
+      ]
+    },
+    "2": {
+      "orig_w": 3072,
+      "orig_h": 320,
+      "low": [
+        {
+          "path": "res://assets/maps_baked/low/map2.png",
+          "x": 0,
+          "w": 3072,
+          "h": 320
+        }
+      ],
+      "med": [
+        {
+          "path": "res://assets/maps_baked/med/map2_c0.png",
+          "x": 0,
+          "w": 1536,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/med/map2_c1.png",
+          "x": 1536,
+          "w": 1536,
+          "h": 320
+        }
+      ],
+      "hd": [
+        {
+          "path": "res://assets/maps_baked/hd/map2_c0.png",
+          "x": 0,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map2_c1.png",
+          "x": 1024,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map2_c2.png",
+          "x": 2048,
+          "w": 1024,
+          "h": 320
+        }
+      ]
+    },
+    "3": {
+      "orig_w": 3072,
+      "orig_h": 320,
+      "low": [
+        {
+          "path": "res://assets/maps_baked/low/map3.png",
+          "x": 0,
+          "w": 3072,
+          "h": 320
+        }
+      ],
+      "med": [
+        {
+          "path": "res://assets/maps_baked/med/map3_c0.png",
+          "x": 0,
+          "w": 1536,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/med/map3_c1.png",
+          "x": 1536,
+          "w": 1536,
+          "h": 320
+        }
+      ],
+      "hd": [
+        {
+          "path": "res://assets/maps_baked/hd/map3_c0.png",
+          "x": 0,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map3_c1.png",
+          "x": 1024,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map3_c2.png",
+          "x": 2048,
+          "w": 1024,
+          "h": 320
+        }
+      ]
+    },
+    "4": {
+      "orig_w": 3072,
+      "orig_h": 320,
+      "low": [
+        {
+          "path": "res://assets/maps_baked/low/map4.png",
+          "x": 0,
+          "w": 3072,
+          "h": 320
+        }
+      ],
+      "med": [
+        {
+          "path": "res://assets/maps_baked/med/map4_c0.png",
+          "x": 0,
+          "w": 1536,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/med/map4_c1.png",
+          "x": 1536,
+          "w": 1536,
+          "h": 320
+        }
+      ],
+      "hd": [
+        {
+          "path": "res://assets/maps_baked/hd/map4_c0.png",
+          "x": 0,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map4_c1.png",
+          "x": 1024,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map4_c2.png",
+          "x": 2048,
+          "w": 1024,
+          "h": 320
+        }
+      ]
+    },
+    "5": {
+      "orig_w": 3072,
+      "orig_h": 320,
+      "low": [
+        {
+          "path": "res://assets/maps_baked/low/map5.png",
+          "x": 0,
+          "w": 3072,
+          "h": 320
+        }
+      ],
+      "med": [
+        {
+          "path": "res://assets/maps_baked/med/map5_c0.png",
+          "x": 0,
+          "w": 1536,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/med/map5_c1.png",
+          "x": 1536,
+          "w": 1536,
+          "h": 320
+        }
+      ],
+      "hd": [
+        {
+          "path": "res://assets/maps_baked/hd/map5_c0.png",
+          "x": 0,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map5_c1.png",
+          "x": 1024,
+          "w": 1024,
+          "h": 320
+        },
+        {
+          "path": "res://assets/maps_baked/hd/map5_c2.png",
+          "x": 2048,
+          "w": 1024,
+          "h": 320
+        }
+      ]
+    }
+  }
+}

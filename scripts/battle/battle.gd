@@ -57,6 +57,9 @@ var _bgm_list: Array = []
 
 var _backdrop_layer: CanvasLayer
 var _backdrop: Sprite2D
+var _backdrop_scale: float = 1.0
+var _map_root: Node2D = null
+var _using_baked_map: bool = false
 
 var _mode := {}
 var _heroes: Array = []
@@ -91,6 +94,10 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_restore_time_scale(true)
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and gm.has_signal("graphics_changed"):
+		if gm.graphics_changed.is_connected(_apply_hd_filters):
+			gm.graphics_changed.disconnect(_apply_hd_filters)
 	if _atmosphere != null:
 		_atmosphere.cleanup()
 	BattleContext.clear(self)
@@ -106,6 +113,10 @@ func _ready() -> void:
 	_build_backdrop()
 	_setup_map()
 	_setup_directors()
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and gm.has_signal("graphics_changed"):
+		if not gm.graphics_changed.is_connected(_apply_hd_filters):
+			gm.graphics_changed.connect(_apply_hd_filters)
 	get_viewport().size_changed.connect(_set_camera_zoom)
 	if frog_enabled:
 		_spawner.spawn_frog_wave()
@@ -476,29 +487,45 @@ func _tick_camera_focus(delta: float) -> void:
 		_restore_camera_focus()
 
 func _build_backdrop() -> void:
-	var path := "res://assets/maps/map_bg%d.png" % map_id
-	if not ResourceLoader.exists(path):
-		path = "res://assets/maps/map_bg1.png"
-	if not ResourceLoader.exists(path):
-		return
 	_backdrop_layer = CanvasLayer.new()
 	_backdrop_layer.name = "Backdrop"
 	_backdrop_layer.layer = -1
 	add_child(_backdrop_layer)
 	_backdrop = Sprite2D.new()
 	_backdrop.name = "MapBackdrop"
-	_backdrop.texture = load(path)
 	_backdrop.centered = false
 	_backdrop_layer.add_child(_backdrop)
-	_place_backdrop()
+	_apply_backdrop_tier()
 	get_viewport().size_changed.connect(_place_backdrop)
+
+func _apply_backdrop_tier() -> void:
+	if _backdrop == null or not is_instance_valid(_backdrop):
+		return
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var preset: String = str(gm.get("preset")) if gm != null else "hd"
+	var path: String = MapLoader.backdrop_path(map_id, preset)
+	if not ResourceLoader.exists(path):
+		return
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		return
+	_backdrop.texture = tex
+	_backdrop_scale = maxf(1.0, float(tex.get_height()) / BACKDROP_H)
+	_backdrop.texture_filter = HdAssets.desired_filter(gm, true)
+	_place_backdrop()
 
 func _place_backdrop() -> void:
 	if _backdrop == null:
 		return
 	var s := get_viewport().get_visible_rect().size.y / 320.0
-	_backdrop.scale = Vector2(s, s)
+	var sc: float = s / maxf(1.0, _backdrop_scale)
+	_backdrop.scale = Vector2(sc, sc)
 	_backdrop.position = Vector2(0.0, (320.0 - BACKDROP_Y - BACKDROP_H) * s)
+
+func _apply_hd_filters() -> void:
+	_apply_backdrop_tier()
+	if _using_baked_map:
+		_apply_baked_map_tier()
 
 func _build_map_layers(info: Dictionary) -> void:
 	var map_parent: Node2D = _map_layer if is_instance_valid(_map_layer) else self
@@ -506,11 +533,53 @@ func _build_map_layers(info: Dictionary) -> void:
 		for child in _map_layer.get_children():
 			child.queue_free()
 
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var preset: String = str(gm.get("preset")) if gm != null else "hd"
+	var chunks: Array = MapLoader.baked_chunks(map_id, preset)
+	if chunks.is_empty():
+		chunks = MapLoader.baked_chunks(map_id, "low")
+	if not chunks.is_empty():
+		_using_baked_map = true
+		_map_root = Node2D.new()
+		_map_root.name = "BakedMap"
+		map_parent.add_child(_map_root)
+		_apply_baked_map_tier()
+		return
+
+	_using_baked_map = false
 	var packed := _map_scene()
 	if packed != null:
 		_spawn_tilemap_layers(packed, map_parent)
 		return
 	_build_map_layers_png(info, map_parent)
+
+func _apply_baked_map_tier() -> void:
+	if _map_root == null or not is_instance_valid(_map_root):
+		return
+	for child in _map_root.get_children():
+		child.queue_free()
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var preset: String = str(gm.get("preset")) if gm != null else "hd"
+	var chunks: Array = MapLoader.baked_chunks(map_id, preset)
+	if chunks.is_empty():
+		chunks = MapLoader.baked_chunks(map_id, "low")
+	var tex_filter: int = CanvasItem.TEXTURE_FILTER_NEAREST if preset == "low" else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for i in range(chunks.size()):
+		var c: Dictionary = chunks[i]
+		var path: String = str(c["path"])
+		var tex: Texture2D = load(path) as Texture2D
+		if tex == null:
+			continue
+		var spr := Sprite2D.new()
+		spr.name = "BakedChunk_%d" % i
+		spr.texture = tex
+		spr.centered = false
+		spr.position = Vector2(float(c["x"]), 0.0)
+		spr.scale = Vector2(float(c["w"]) / maxf(1.0, float(tex.get_width())), float(c["h"]) / maxf(1.0, float(tex.get_height())))
+		spr.texture_filter = tex_filter
+		spr.z_index = -100
+		spr.add_to_group("map_layer")
+		_map_root.add_child(spr)
 
 func _map_scene() -> PackedScene:
 	var path := "res://assets/maps/%d.tmx" % map_id
@@ -524,16 +593,18 @@ func _spawn_tilemap_layers(packed: PackedScene, map_parent: Node2D) -> void:
 		return
 	map_root.name = "Map"
 	map_parent.add_child(map_root)
+	_map_root = map_root
 	var z := -100
 	for child in map_root.get_children():
 		if not (child is TileMapLayer):
 			continue
-		var layer_name := str(child.name)
+		var layer := child as TileMapLayer
+		var layer_name := str(layer.name)
 		if layer_name == "tower":
-			child.visible = false
+			layer.visible = false
 			continue
-		child.add_to_group("map_layer")
-		child.z_index = z
+		layer.add_to_group("map_layer")
+		layer.z_index = z
 		z += 10
 
 func _build_map_layers_png(info: Dictionary, map_parent: Node2D) -> void:

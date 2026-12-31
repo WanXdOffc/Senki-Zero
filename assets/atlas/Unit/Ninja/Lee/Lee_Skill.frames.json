@@ -1,1 +1,1 @@
-{"source": "Unit/Ninja/Lee/Lee_Skill.plist", "texture": "Lee_Skill.pvr.ccz", "atlas": [512, 128], "frames": {"LeeBom_Move_01": [2, 2, 167, 101], "LeeBom_Move_02": [171, 2, 167, 101], "LeeBom_Move_04": [340, 2, 167, 101]}}
+{"source":"Unit/Ninja/Lee/Lee_Skill.plist","texture":"Lee_Skill.pvr.ccz","atlas":[1024,224],"frames":{"LeeBom_Move_01":[4,4,334,202],"LeeBom_Move_02":[342,4,334,202],"LeeBom_Move_04":[680,4,334,202]},"hd_scale":2.0}

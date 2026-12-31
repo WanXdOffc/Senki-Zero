@@ -80,6 +80,9 @@ func spawn_coin_display(pos: Vector2, amount: int) -> void:
 	var coin := Sprite2D.new()
 	coin.texture = UiAtlas.texture("Effects/DamageEffect", "coin")
 	if coin.texture != null:
+		var ck: float = HdAssets.atlas_scale("Effects/DamageEffect")
+		coin.scale = Vector2.ONE / ck
+		coin.texture_filter = HdAssets.desired_filter(b.get_node_or_null("/root/GraphicsManager"), true)
 		coin.position = Vector2(14.0, 0.0)
 		holder.add_child(coin)
 	var label := Label.new()
@@ -128,6 +131,7 @@ func spawn_afterimage_ghost(unit: Node2D, tint: Color) -> void:
 	ghost.offset = spr.offset
 	ghost.flip_h = spr.flip_h
 	ghost.scale = spr.scale
+	ghost.texture_filter = spr.texture_filter
 	ghost.global_position = unit.global_position
 	ghost.modulate = Color(tint.r, tint.g, tint.b, 0.52)
 	ghost.z_index = unit.z_index - 1
