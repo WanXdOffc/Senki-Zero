@@ -3,7 +3,7 @@ extends Node
 signal changed
 
 const SIDES := ["player", "enemy"]
-const DIFFICULTIES := ["normal", "hardcore"]
+const DIFFICULTIES := ["easy", "normal", "hard", "hardcore"]
 
 const MAP_MIN := 1
 const MAP_MAX := 5
@@ -69,11 +69,16 @@ func start_mode(mode_id: String) -> void:
 	changed.emit()
 
 func set_difficulty(diff: String) -> void:
-	if diff == "hardcore" and GameModes.has_difficulty(mode):
-		difficulty = "hardcore"
+	if DIFFICULTIES.has(diff) and GameModes.has_difficulty(mode):
+		difficulty = diff
 	else:
 		difficulty = "normal"
 	changed.emit()
+
+func get_difficulty_config() -> Dictionary:
+	if not GameModes.has_difficulty(mode):
+		return GameModes.get_difficulty("normal")
+	return GameModes.get_difficulty(difficulty)
 
 func is_hardcore() -> bool:
 	return difficulty == "hardcore" and GameModes.has_difficulty(mode)

@@ -66,6 +66,9 @@ var facing := 1
 var is_dead := false
 var _ai_t := 0.0
 var _ai_walk_dir := Vector2.ZERO
+var _diff_cfg: Dictionary = {}
+var _ai_hesitate_t := 0.0
+var _ougi_roll_cd := 0.0
 
 var max_hp := 100
 var hp := 100
@@ -316,6 +319,10 @@ func _parse_stats() -> void:
 	if unit_name in BattleOverrides.BASE_ARMOR:
 		is_armored = true
 
+	var hp_mult := _diff_float("enemy_hp_mult", 1.0)
+	if role == "Hero" and not is_equal_approx(hp_mult, 1.0):
+		max_hp = maxi(1, int(round(float(max_hp) * hp_mult)))
+
 	n_attack = _read_atk(actions.get("nAttack"), 60, "nAttack", 16, 48)
 	skills[1] = _read_atk(actions.get("skill01"), 0, "aAttack", 32, 48)
 	skills[2] = _read_atk(actions.get("skill02"), 0, "aAttack", 32, 48)
@@ -329,9 +336,10 @@ func _parse_stats() -> void:
 		var sk: Variant = actions.get("skill%02d" % i)
 		if sk is Dictionary:
 			s_atk_cp[i] = _to_int((sk as Dictionary).get("data", {}).get("combatPoint"), 0)
-	_cd_max[1] = maxf(1.0, float(_to_int(actions.get("skill01", {}).get("data", {}).get("cd"), 10)))
-	_cd_max[2] = maxf(1.0, float(_to_int(actions.get("skill02", {}).get("data", {}).get("cd"), 10)))
-	_cd_max[3] = maxf(1.0, float(_to_int(actions.get("skill03", {}).get("data", {}).get("cd"), 10)))
+	var cd_mult := _diff_float("enemy_cd_mult", 1.0)
+	_cd_max[1] = maxf(1.0, float(_to_int(actions.get("skill01", {}).get("data", {}).get("cd"), 10)) * cd_mult)
+	_cd_max[2] = maxf(1.0, float(_to_int(actions.get("skill02", {}).get("data", {}).get("cd"), 10)) * cd_mult)
+	_cd_max[3] = maxf(1.0, float(_to_int(actions.get("skill03", {}).get("data", {}).get("cd"), 10)) * cd_mult)
 	_cd[1] = 0.0
 	_cd[2] = 0.0
 	_cd[3] = 0.0
@@ -548,9 +556,10 @@ func _reapply_level() -> void:
 	ougi1_unlocked = false
 	ougi2_unlocked = false
 	var steps := clampi(level - 1, 0, LEVEL_UP.size())
+	var hp_mult := _diff_float("enemy_hp_mult", 1.0)
 	for i in steps:
 		var d: Dictionary = LEVEL_UP[i]
-		max_hp += int(d.maxhp)
+		max_hp += maxi(1, int(round(float(d.maxhp) * hp_mult)))
 		n_attack.value = int(n_attack.value) + int(d.attack)
 		if not fixed_reborn:
 			reborn_time += float(d.reborn)
@@ -584,7 +593,8 @@ func set_experience(value: float) -> void:
 
 func _level_up_once(d: Dictionary) -> void:
 	level += 1
-	max_hp += int(d.maxhp)
+	var hp_mult := _diff_float("enemy_hp_mult", 1.0)
+	max_hp += maxi(1, int(round(float(d.maxhp) * hp_mult)))
 	n_attack.value = int(n_attack.value) + int(d.attack)
 	if not fixed_reborn:
 		reborn_time += float(d.reborn)
@@ -704,7 +714,40 @@ func apply_training_speed(on: bool) -> void:
 	elif walk_speed == 320.0 and _speed_buff_t <= 0.0:
 		walk_speed = 224.0
 
+func set_difficulty_profile(cfg: Dictionary) -> void:
+	_diff_cfg = cfg.duplicate()
+	if _diff_bool("instant_buy_gear", false):
+		_gear_ai_t = 0.0
+
+func _reapply_difficulty_after_spawn() -> void:
+	if _diff_cfg.is_empty():
+		return
+	_parse_stats()
+	_reapply_level()
+	hp = max_hp
+	_update_hp_bar()
+	health_changed.emit(hp, max_hp)
+
+func _diff_float(key: String, fallback: float) -> float:
+	if _diff_cfg.is_empty():
+		return fallback
+	return float(_diff_cfg.get(key, fallback))
+
+func _diff_bool(key: String, fallback: bool) -> bool:
+	if _diff_cfg.is_empty():
+		return fallback
+	return bool(_diff_cfg.get(key, fallback))
+
+func _diff_int(key: String, fallback: int) -> int:
+	if _diff_cfg.is_empty():
+		return fallback
+	return int(_diff_cfg.get(key, fallback))
+
 func _tick_timers(delta: float) -> void:
+	if _ai_hesitate_t > 0.0:
+		_ai_hesitate_t = maxf(0.0, _ai_hesitate_t - delta)
+	if _ougi_roll_cd > 0.0:
+		_ougi_roll_cd = maxf(0.0, _ougi_roll_cd - delta)
 	if cooldown_bypass():
 		for k in _cd.keys():
 			_cd[k] = 0.0
@@ -884,10 +927,12 @@ func _handle_input(delta: float) -> void:
 func _ai_throttled(delta: float) -> void:
 	if role == "Mon" and BattleOverrides.mon_ai(self, delta):
 		return
+	var tick_step := _diff_float("ai_tick", AI_TICK) if role == "Hero" else AI_TICK
+	tick_step = maxf(0.02, tick_step)
 	_ai_t += delta
-	if _ai_t < AI_TICK:
+	if _ai_t < tick_step:
 		return
-	_ai_t = minf(_ai_t - AI_TICK, AI_TICK)
+	_ai_t = minf(_ai_t - tick_step, tick_step)
 	if role == "Frog":
 		_handle_frog_ai(delta)
 	else:
@@ -976,6 +1021,24 @@ func _perform_ai(delta: float) -> void:
 			return
 
 	if main_target != null or hidan_mark:
+		if _diff_bool("ai_dodge_ougi", false) and _ai_try_dodge_ougi(delta):
+			return
+		if main_target != null and _diff_bool("ai_combo_chain", false) and _ai_try_combo_chain():
+			return
+		if _ai_hesitate_t > 0.0:
+			if is_free() and state != St.IDLE:
+				_play_loop(idle_action)
+			return
+		var hesitate := _diff_float("ai_hesitate_chance", 0.0)
+		if hesitate > 0.0 and randf() < hesitate:
+			_ai_hesitate_t = randf_range(0.25, 0.55)
+			if is_free() and state != St.IDLE:
+				_play_loop(idle_action)
+			return
+		if main_target != null and _diff_bool("ai_smart_kite", false) and _ai_try_smart_kite(delta):
+			return
+		if main_target != null and _diff_bool("ai_y_align", false) and _ai_try_y_align(delta):
+			return
 		var handled := BattleOverrides.hero_priority(self, _distance_to_target(), delta)
 		if handled == 1:
 			return
@@ -1002,6 +1065,108 @@ func _perform_ai(delta: float) -> void:
 		return
 
 	_check_healing_state(delta)
+
+func _ai_try_dodge_ougi(delta: float) -> bool:
+	var threat: BattleCharacter = null
+	for node in get_tree().get_nodes_in_group("characters"):
+		var c := node as BattleCharacter
+		if c == null or c.is_dead or c.team == team or c.role != "Hero":
+			continue
+		if c.state != St.OATTACK and c.state != St.O2ATTACK:
+			continue
+		var dx := absf(c.global_position.x - global_position.x)
+		var dy := absf(c.global_position.y - global_position.y)
+		if dx <= 160.0 and dy <= 52.0:
+			threat = c
+			break
+	if threat == null:
+		return false
+	var dx := absf(threat.global_position.x - global_position.x)
+	if can_gear06 and dx <= 112.0 and not is_armored and not is_invincible:
+		use_gear(6)
+		return true
+	if can_gear00 and walk_speed == 224.0:
+		use_gear(0)
+	var y_min := arena_min_y + 8.0
+	var y_max := arena_max_y - 8.0
+	var room_down := y_max - global_position.y
+	var room_up := global_position.y - y_min
+	var dodge_y := 1.0 if room_down >= room_up else -1.0
+	var dodge_x := 0.0
+	if dx < 112.0:
+		dodge_x = -1.0 if threat.global_position.x > global_position.x else 1.0
+	_move_towards(Vector2(dodge_x, dodge_y).normalized(), delta)
+	return true
+
+func _ai_try_combo_chain() -> bool:
+	if main_target == null or main_target.is_dead or main_target.role != "Hero":
+		return false
+	if main_target.state not in [St.HURT, St.KNOCKDOWN, St.FLOAT, St.AIRHURT]:
+		return false
+	var sp := _distance_to_target()
+	if absf(sp.x) > 136.0 or absf(sp.y) > 36.0:
+		return false
+	_ai_hesitate_t = 0.0
+	var tdef := main_target.defense
+	var can_ougi2 := _can_ougi2 and _ougi2_game_enabled() \
+		and not BattleOverrides.ougi2_is_auto(unit_name)
+	if can_ougi2 and tdef < 5000 and not main_target.is_armored and not main_target.is_sticking \
+			and BattleOverrides.ougi2_target_ok(self, main_target):
+		_face_towards(sp)
+		cast_ougi(2)
+		return true
+	if _can[2] and tdef < 5000 and absf(sp.x) <= 96.0:
+		_face_towards(sp)
+		cast_skill(2)
+		return true
+	if level >= 2 and _can[1] and absf(sp.x) <= 96.0:
+		_face_towards(sp)
+		cast_skill(1)
+		return true
+	if _can[3] and tdef < 5000 and not main_target.is_armored and not is_taunt:
+		_face_towards(sp)
+		cast_skill(3)
+		return true
+	return false
+
+func _ai_try_smart_kite(delta: float) -> bool:
+	if main_target == null or main_target.is_dead or main_target.role != "Hero":
+		return false
+	if _can[1] or _can[2] or _can[3]:
+		return false
+	if is_healing or float(hp) / maxf(1.0, float(max_hp)) >= 0.45:
+		return false
+	var sp := _distance_to_target()
+	if absf(sp.x) < 160.0:
+		if not _step_back2(delta):
+			var y_min := arena_min_y + 8.0
+			var y_max := arena_max_y - 8.0
+			var away_y := 1.0 if (y_max - global_position.y) >= (global_position.y - y_min) else -1.0
+			if absf(sp.y) < 40.0:
+				_move_towards(Vector2(0.0, away_y), delta)
+			elif is_free() and state != St.IDLE:
+				_play_loop(idle_action)
+		return true
+	if is_free() and state != St.IDLE:
+		_play_loop(idle_action)
+	return true
+
+func _ai_try_y_align(delta: float) -> bool:
+	if main_target == null or main_target.is_dead:
+		return false
+	if not (_can[1] or _can[2] or _can[3] or _can_ougi1 or _can_ougi2):
+		return false
+	var sp := _distance_to_target()
+	if absf(sp.x) > 224.0 or absf(sp.y) <= 28.0:
+		return false
+	var target_y := clampf(global_position.y + sp.y, arena_min_y + 4.0, arena_max_y - 4.0)
+	var dy := target_y - global_position.y
+	if absf(dy) <= 6.0:
+		return false
+	var dir_x := signf(sp.x) * 0.4 if absf(sp.x) > 96.0 else 0.0
+	_face_towards(sp)
+	_move_towards(Vector2(dir_x, signf(dy)).normalized(), delta)
+	return true
 
 func _director_directive() -> Dictionary:
 	var b := get_node_or_null("/root/Battle")
@@ -1167,8 +1332,15 @@ func _find_enemy_2(roles: Array, search_range := 0.0, from_master := false) -> b
 			if not target.is_invincible \
 					and target.global_position.x >= TILE * 3.0 \
 					and target.global_position.x <= map_w - TILE * 3.0:
-				if cur_distance == 0.0 or dist < cur_distance:
-					cur_distance = dist
+				var score := dist
+				if _diff_bool("ai_focus_low_hp", false) and roles.has("Hero"):
+					if target.role == "Hero":
+						var hp_ratio := float(target.hp) / maxf(1.0, float(target.max_hp))
+						score = dist * (0.45 + 0.55 * hp_ratio)
+					else:
+						score = dist * 1.15
+				if cur_distance == 0.0 or score < cur_distance:
+					cur_distance = score
 					main_target = target
 					find_some = true
 	return find_some
@@ -1190,7 +1362,11 @@ func is_guardian() -> bool:
 
 func _check_retri() -> bool:
 	if _can_item and coin >= 50:
-		if _is_hardcore_game():
+		if not _diff_cfg.is_empty():
+			var hp_ratio := float(hp) / maxf(1.0, float(max_hp))
+			if not is_healing and hp_ratio < _diff_float("ramen_hp_ratio", 0.35):
+				use_item()
+		elif _is_hardcore_game():
 			if battle_condition >= 0:
 				if not is_healing:
 					if max_hp - hp >= 3000 + gear_recover_value and gear_array.size() > 1:
@@ -1367,14 +1543,33 @@ func _tick_gear_ai(delta: float) -> void:
 	_gear_ai_t -= delta
 	if _gear_ai_t <= 0.0:
 		_gear_ai_t = 4.0
-		var prefs := BattleOverrides.gear_prefs(unit_name)
-		try_buy_gear(prefs[0], prefs[1], prefs[2])
+		if _diff_bool("instant_buy_gear", false):
+			try_instant_buy_gear()
+		else:
+			var prefs := BattleOverrides.gear_prefs(unit_name)
+			try_buy_gear(prefs[0], prefs[1], prefs[2])
 	try_use_gear6()
 	if is_free():
 		if can_gear00 and randf() < 0.01:
 			use_gear(0)
 		elif can_gear03 and randf() < 0.01:
 			use_gear(3)
+
+func try_instant_buy_gear() -> void:
+	if not _diff_bool("instant_buy_gear", false) or not gear_enabled:
+		return
+	var max_gear := _diff_int("max_ai_gear", 3)
+	var prefs: Array = BattleOverrides.gear_prefs(unit_name).duplicate()
+	if not prefs.has(6):
+		prefs.insert(0, 6)
+	if not prefs.has(5):
+		prefs.append(5)
+	for g in prefs:
+		if gear_array.size() >= max_gear or coin < 500:
+			break
+		var gear_id := int(g)
+		if not (gear_id in gear_array):
+			set_gear(gear_id)
 
 func _find_nearest_enemy() -> BattleCharacter:
 	var best: BattleCharacter = null
@@ -1864,6 +2059,14 @@ func cast_ougi(idx: int, force := false) -> void:
 			return
 		if BattleOverrides.skill_locked(self, idx, true):
 			return
+		if ai_enabled and not is_player and not _diff_cfg.is_empty():
+			var ougi_chance := _diff_float("use_ougi_chance", 1.0)
+			if ougi_chance < 1.0:
+				if _ougi_roll_cd > 0.0:
+					return
+				if randf() > ougi_chance:
+					_ougi_roll_cd = 1.5
+					return
 		if not cooldown_bypass():
 			if idx == 1:
 				if ckr < 15000 or not ougi1_unlocked:
@@ -1951,7 +2154,8 @@ func _apply_gear_passive(gear_type: int) -> void:
 			health_changed.emit(hp, max_hp)
 
 func try_buy_gear(g1: int, g2: int, g3: int) -> void:
-	if coin < 500 or gear_array.size() >= 3:
+	var max_gear := _diff_int("max_ai_gear", 3)
+	if coin < 500 or gear_array.size() >= max_gear:
 		return
 	var pick := g1
 	if gear_array.size() == 1:
@@ -1963,9 +2167,12 @@ func try_buy_gear(g1: int, g2: int, g3: int) -> void:
 func try_use_gear6() -> void:
 	if not can_gear06 or is_dead:
 		return
+	if not _diff_bool("use_sub_log", true):
+		return
 	if state not in [St.FLOAT, St.HURT, St.KNOCKDOWN, St.AIRHURT]:
 		return
-	if float(hp) / maxf(1.0, float(max_hp)) >= 0.5:
+	var hp_thresh := 0.80 if _diff_bool("sub_log_aggressive", false) else 0.50
+	if float(hp) / maxf(1.0, float(max_hp)) >= hp_thresh:
 		return
 	if is_armored or is_invincible:
 		return
@@ -2053,6 +2260,9 @@ func is_gear_cooling(gear_type: int) -> bool:
 func _increase_ckr(value: int) -> void:
 	if value <= 0:
 		return
+	var mult := _diff_float("enemy_ckr_mult", 1.0)
+	if not is_equal_approx(mult, 1.0):
+		value = maxi(1, int(round(float(value) * mult)))
 	ckr = mini(ckr + value, 45000)
 	ckr2 = mini(ckr2 + value, 50000)
 
@@ -2382,6 +2592,11 @@ func apply_damage(attacker: BattleCharacter, override_value: int = -1, effect_ov
 		return
 	slayer = attacker
 	var attack_value := int(attacker._cur_atk.value) if override_value < 0 else override_value
+	var atk_owner := attacker.owner_hero()
+	if atk_owner != null and not atk_owner._diff_cfg.is_empty():
+		var dmg_mult := atk_owner._diff_float("enemy_dmg_mult", 1.0)
+		if not is_equal_approx(dmg_mult, 1.0):
+			attack_value = maxi(1, int(round(float(attack_value) * dmg_mult)))
 	var hit_type := (attacker._cur_hit if effect_override == "" else effect_override)
 	if hit_type == "":
 		hit_type = "n_hit"

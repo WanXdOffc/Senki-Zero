@@ -60,6 +60,111 @@ const MODES := {
 	},
 }
 
+const DIFFICULTY_ORDER := ["easy", "normal", "hard", "hardcore"]
+
+const DIFFICULTIES := {
+	"easy": {
+		"label": "Easy",
+		"sublabel": "Genin",
+		"ai_tick": 0.35,
+		"ai_hesitate_chance": 0.35,
+		"enemy_hp_mult": 0.8,
+		"enemy_dmg_mult": 0.8,
+		"enemy_cd_mult": 1.25,
+		"enemy_ckr_mult": 0.8,
+		"max_ai_gear": 1,
+		"use_sub_log": false,
+		"sub_log_aggressive": false,
+		"use_ougi_chance": 0.25,
+		"ramen_hp_ratio": 0.2,
+		"instant_buy_gear": false,
+		"frog_interval": 15.0,
+		"enemy_director": false,
+		"hardcore_music": false,
+		"ai_y_align": false,
+		"ai_combo_chain": false,
+		"ai_smart_kite": false,
+		"ai_focus_low_hp": false,
+		"ai_dodge_ougi": false,
+		"coin_mult": 0.75,
+	},
+	"normal": {
+		"label": "Normal",
+		"sublabel": "Chunin",
+		"ai_tick": 0.15,
+		"ai_hesitate_chance": 0.0,
+		"enemy_hp_mult": 1.0,
+		"enemy_dmg_mult": 1.0,
+		"enemy_cd_mult": 1.0,
+		"enemy_ckr_mult": 1.0,
+		"max_ai_gear": 3,
+		"use_sub_log": true,
+		"sub_log_aggressive": false,
+		"use_ougi_chance": 0.75,
+		"ramen_hp_ratio": 0.35,
+		"instant_buy_gear": false,
+		"frog_interval": 15.0,
+		"enemy_director": false,
+		"hardcore_music": false,
+		"ai_y_align": true,
+		"ai_combo_chain": false,
+		"ai_smart_kite": false,
+		"ai_focus_low_hp": false,
+		"ai_dodge_ougi": false,
+		"coin_mult": 1.0,
+	},
+	"hard": {
+		"label": "Hard",
+		"sublabel": "Jonin",
+		"ai_tick": 0.06,
+		"ai_hesitate_chance": 0.0,
+		"enemy_hp_mult": 1.2,
+		"enemy_dmg_mult": 1.15,
+		"enemy_cd_mult": 0.85,
+		"enemy_ckr_mult": 1.25,
+		"max_ai_gear": 3,
+		"use_sub_log": true,
+		"sub_log_aggressive": true,
+		"use_ougi_chance": 1.0,
+		"ramen_hp_ratio": 0.45,
+		"instant_buy_gear": true,
+		"frog_interval": 15.0,
+		"enemy_director": true,
+		"hardcore_music": false,
+		"ai_y_align": true,
+		"ai_combo_chain": true,
+		"ai_smart_kite": true,
+		"ai_focus_low_hp": true,
+		"ai_dodge_ougi": false,
+		"coin_mult": 1.5,
+	},
+	"hardcore": {
+		"label": "Hardcore",
+		"sublabel": "Kage",
+		"ai_tick": 0.03,
+		"ai_hesitate_chance": 0.0,
+		"enemy_hp_mult": 1.45,
+		"enemy_dmg_mult": 1.3,
+		"enemy_cd_mult": 0.70,
+		"enemy_ckr_mult": 1.5,
+		"max_ai_gear": 3,
+		"use_sub_log": true,
+		"sub_log_aggressive": true,
+		"use_ougi_chance": 1.0,
+		"ramen_hp_ratio": 0.55,
+		"instant_buy_gear": true,
+		"frog_interval": 15.0,
+		"enemy_director": true,
+		"hardcore_music": true,
+		"ai_y_align": true,
+		"ai_combo_chain": true,
+		"ai_smart_kite": true,
+		"ai_focus_low_hp": true,
+		"ai_dodge_ougi": true,
+		"coin_mult": 2.0,
+	},
+}
+
 static func get_mode(mode_id: String) -> Dictionary:
 	if MODES.has(mode_id):
 		return MODES[mode_id]
@@ -73,3 +178,12 @@ static func has(mode_id: String) -> bool:
 
 static func has_difficulty(mode_id: String) -> bool:
 	return bool(get_mode(mode_id).get("has_difficulty", false))
+
+static func get_difficulty(diff_id: String) -> Dictionary:
+	if DIFFICULTIES.has(diff_id):
+		return DIFFICULTIES[diff_id]
+	return DIFFICULTIES["normal"]
+
+static func difficulty_label(diff_id: String) -> String:
+	var d := get_difficulty(diff_id)
+	return "%s (%s)" % [str(d.get("label", "Normal")), str(d.get("sublabel", "Chunin"))]

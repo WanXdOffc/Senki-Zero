@@ -195,8 +195,8 @@ func _build() -> void:
 	_place_portrait()
 
 	var title_text := GameModes.title(str(GameConfig.mode))
-	if GameConfig.is_hardcore():
-		title_text += " [HARDCORE]"
+	if GameModes.has_difficulty(str(GameConfig.mode)):
+		title_text += " [%s]" % GameModes.difficulty_label(str(GameConfig.difficulty))
 	_header_title(title_text)
 
 	_build_grid(w)

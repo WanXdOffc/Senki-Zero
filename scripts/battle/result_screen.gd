@@ -60,6 +60,11 @@ func _build() -> void:
 
 	_sprite(MENU_ATLAS, "result_title.png", _tl(2, 318, 52, 19), false).z_index = 2
 
+	if bool(_data.get("has_difficulty", false)):
+		var diff_id := str(_data.get("difficulty", "normal"))
+		var diff_lbl := _label(GameModes.difficulty_label(diff_id).to_upper(), _px(237.0, 256.0), Vector2(170, 16), 9, true, 5)
+		diff_lbl.add_theme_color_override("font_color", Color("#ffd76a"))
+
 	_label(GameData.GAMEOVER_VER, _px(379, 57), Vector2(60, 16), 6, true, 5)
 
 	var rank := str(_data.get("rank", "Defeat"))

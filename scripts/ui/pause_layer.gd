@@ -41,6 +41,21 @@ func _build() -> void:
 	var cx := _design_w * 0.5
 	_sprite(MENU_ATLAS, "pause_title.png", _tl(cx - 23, 300, 46, 19), false)
 
+	var cfg := get_node_or_null("/root/GameConfig")
+	if cfg != null and GameModes.has_difficulty(str(cfg.mode)):
+		var diff_lbl := Label.new()
+		diff_lbl.text = "%s • %s" % [GameModes.title(str(cfg.mode)), GameModes.difficulty_label(str(cfg.difficulty))]
+		diff_lbl.add_theme_font_size_override("font_size", maxi(8, int(10 * _scale)))
+		diff_lbl.add_theme_color_override("font_color", Color("#f2d16b"))
+		diff_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		diff_lbl.add_theme_constant_override("outline_size", maxi(1, int(2 * _scale)))
+		diff_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		diff_lbl.position = _px(cx - 120.0, 278.0)
+		diff_lbl.size = Vector2(240.0, 16.0) * _scale
+		diff_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		diff_lbl.z_index = 4
+		_root.add_child(diff_lbl)
+
 	_button(RESULT_ATLAS, "resume.png", _px(cx, 175), Vector2(95, 36), _on_resume)
 	_layout_button(cx, 210.0)
 	_size_row(cx, 250.0)

@@ -171,11 +171,14 @@ func canonical_hero(hero: String) -> String:
 			return "Pain"
 	return hero
 
-func record_match(hero: String, won: bool, kills: int, _deaths: int, seconds: int, score: float, hardcore: bool) -> Dictionary:
+func record_match(hero: String, won: bool, kills: int, _deaths: int, seconds: int, score: float, hardcore: bool, coin_mult: float = 1.0) -> Dictionary:
 	var reward := kills * (KILL_REWARD_WIN if won else KILL_REWARD_LOSE)
 	if won:
 		reward += WIN_BASE_HARDCORE if hardcore else WIN_BASE_REGULAR
 	var extra := WIN_BONUS if won else 0
+	if won and not is_equal_approx(coin_mult, 1.0):
+		reward = int(round(float(reward) * coin_mult))
+		extra = int(round(float(extra) * coin_mult))
 	var total := mini(coin + reward + extra, COIN_CAP)
 	coin = total
 	var result := {

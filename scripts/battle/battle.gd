@@ -22,7 +22,7 @@ const UNIT_SCENE := "res://scenes/battle_unit.tscn"
 const FROG_KONOHA := "KotetsuFrog"
 const FROG_AKATSUKI := "FemalePainFrog"
 const FROG_KONOHA_X := 13.0 * 32.0
-const HARDCORE_FROG_INTERVAL := 7.5
+const DEFAULT_FROG_INTERVAL := 15.0
 const CUSTOM_SPAWN_KONOHA := Vector2(432.0, 240.0)
 const CUSTOM_SPAWN_AKATSUKI := Vector2(2608.0, 240.0)
 
@@ -59,7 +59,9 @@ var a_frog_name := FROG_AKATSUKI
 var k_exp_bound := 25
 var a_exp_bound := 25
 var difficulty := "normal"
+var difficulty_cfg: Dictionary = {}
 var hardcore := false
+var hardcore_music := false
 var ougi2_enabled := true
 var cheats := 0
 
@@ -91,21 +93,26 @@ func _apply_config() -> void:
 		mode_id = str(cfg.mode)
 		if not GameModes.has(mode_id):
 			mode_id = "1v1"
-		difficulty = "hardcore" if bool(cfg.is_hardcore()) else "normal"
+		difficulty = str(cfg.difficulty) if GameModes.has_difficulty(mode_id) else "normal"
+		if not GameModes.DIFFICULTIES.has(difficulty):
+			difficulty = "normal"
 	else:
 		difficulty = "normal"
 	_mode = GameModes.get_mode(mode_id)
 	training_mode = bool(_mode.get("training", false))
+	if training_mode or not GameModes.has_difficulty(mode_id):
+		difficulty = "normal"
+	difficulty_cfg = GameModes.get_difficulty(difficulty)
 	hardcore = (difficulty == "hardcore") and GameModes.has_difficulty(mode_id)
+	hardcore_music = bool(difficulty_cfg.get("hardcore_music", false)) and GameModes.has_difficulty(mode_id)
 	cheats = int(_mode.get("cheats", 0))
-	if hardcore:
-		frog_interval = HARDCORE_FROG_INTERVAL
-		if mode_id in ["3v3", "4v4"]:
-			directors_enabled = true
+	frog_interval = float(difficulty_cfg.get("frog_interval", 15.0))
+	directors_enabled = bool(difficulty_cfg.get("enemy_director", false)) and mode_id in ["3v3", "4v4"]
 	if training_mode:
 		frog_enabled = false
 		directors_enabled = false
 		hardcore = false
+		hardcore_music = false
 		training_no_cd = false
 		training_speed = false
 		training_dummy_attack = false
@@ -187,7 +194,7 @@ func _start_bgm() -> void:
 	if audio == null:
 		return
 	audio.preload_group("Effect")
-	if not hardcore:
+	if not hardcore_music:
 		audio.play_bgm("res://assets/audio/Music/Battle1.ogg")
 		return
 	_bgm_index = 0
@@ -258,8 +265,7 @@ func _setup_minimap() -> void:
 func _setup_directors() -> void:
 	if not directors_enabled:
 		return
-	_directors[TEAM_KONOHA] = AIDirector.new(TEAM_KONOHA, self)
-	_directors[TEAM_AKATSUKI] = AIDirector.new(TEAM_AKATSUKI, self)
+	_directors[_enemy_team] = AIDirector.new(_enemy_team, self)
 
 func director_order_for(unit: BattleCharacter) -> Dictionary:
 	if not directors_enabled or unit == null:
@@ -497,6 +503,10 @@ func _configure_hero(hero: BattleCharacter, unit_name: String, team: int, pos: V
 	hero.team = team
 	hero.is_player = is_controlled
 	hero.ai_enabled = (not is_controlled) and (not training_mode or training_dummy_attack)
+	if not is_controlled and team == _enemy_team and not training_mode and GameModes.has_difficulty(mode_id):
+		hero.set_difficulty_profile(difficulty_cfg)
+	else:
+		hero.set_difficulty_profile({})
 	hero.load_unit(unit_name)
 	hero.reborn_enabled = true
 	hero.reborn_time = respawn_seconds
@@ -513,6 +523,8 @@ func _configure_hero(hero: BattleCharacter, unit_name: String, team: int, pos: V
 		hero.set_experience(2500.0)
 		hero._increase_ckr(25000)
 		hero.set_hp(hero.max_hp)
+	if hero.ai_enabled:
+		hero.try_instant_buy_gear()
 	if not hero.died.is_connected(_on_died):
 		hero.died.connect(_on_died)
 	_heroes.append(hero)
@@ -524,6 +536,9 @@ func _spawn_hero(unit_name: String, team: int, pos: Vector2) -> BattleCharacter:
 		return null
 	hero.is_player = false
 	hero.ai_enabled = true
+	if team == _enemy_team and not training_mode and GameModes.has_difficulty(mode_id):
+		hero.set_difficulty_profile(difficulty_cfg)
+		hero._reapply_difficulty_after_spawn()
 	hero.reborn_enabled = true
 	hero.reborn_time = respawn_seconds
 	hero._base_reborn = respawn_seconds
@@ -537,6 +552,7 @@ func _spawn_hero(unit_name: String, team: int, pos: Vector2) -> BattleCharacter:
 		hero.coin = 3000
 		hero.set_experience(2500.0)
 		hero._increase_ckr(25000)
+	hero.try_instant_buy_gear()
 	if not hero.died.is_connected(_on_died):
 		hero.died.connect(_on_died)
 	_heroes.append(hero)
@@ -828,11 +844,13 @@ func _end_match(winner_team: int) -> void:
 	var won := winner_team == _player_team
 	var seconds := int(_elapsed)
 	var is_hardcore := hardcore
+	var has_diff := GameModes.has_difficulty(mode_id)
+	var coin_mult: float = float(difficulty_cfg.get("coin_mult", 1.0)) if has_diff else 1.0
 	var score := _result_score(player.kill_num - player.dead_num, seconds, is_hardcore)
 	var reward: Dictionary = {}
 	var save := get_node_or_null("/root/SaveGame")
 	if save != null:
-		reward = save.record_match(player.unit_name, won, player.kill_num, player.dead_num, seconds, score, is_hardcore)
+		reward = save.record_match(player.unit_name, won, player.kill_num, player.dead_num, seconds, score, is_hardcore, coin_mult)
 	else:
 		reward = {"reward": 0, "extra": 0, "total": 0, "rank": "Defeat" if not won else "C", "wins": 0, "new_best": false}
 	if result:
@@ -847,6 +865,8 @@ func _end_match(winner_team: int) -> void:
 		"score": score,
 		"seconds": seconds,
 		"hardcore": is_hardcore,
+		"difficulty": difficulty,
+		"has_difficulty": has_diff,
 		"player": player,
 		"heroes": _heroes,
 		"player_team": _player_team,

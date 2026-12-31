@@ -23,10 +23,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `+3000 COIN` (adds 3,000 coins for immediate Gear Shop testing)
   - `HEAL / RESET` (restores full HP, clears active CC/DoT debuffs, and revives dead units)
   - `DUMMY: IDLE / ATTACK` (toggles enemy AI between passive combo dummy and active combat)
-- **Difficulty System**:
-  - Added `difficulty` (`"normal"` / `"hardcore"`), `set_difficulty()`, and `is_hardcore()` to `GameConfig`, plus `GameModes.has_difficulty()`.
-  - Added a **Normal vs Hardcore** difficulty selection overlay (with `CANCEL` button and `Esc` support) in `mode_select.gd` when confirming `1v1`, `3v3`, or `4v4`.
-  - Added `[HARDCORE]` title indicator and Hardcore red background theme in `select_layer.gd` and `load_layer.gd`.
+- **4-Tier Difficulty System**:
+  - Added centralized `DIFFICULTIES` table (`easy` / Genin, `normal` / Chunin, `hard` / Jonin, `hardcore` / Kage) in `GameModes` (`scripts/battle/game_modes.gd`) and `GameConfig.get_difficulty_config()`.
+  - Updated the `mode_select.gd` difficulty overlay to display 4 clean tier buttons (`Easy`, `Normal`, `Hard`, `Hardcore`).
+  - Applied difficulty scaling exclusively to enemy AI heroes in `1v1`, `3v3`, and `4v4` (HP & level-up HP, damage, skill cooldowns, chakra gain, AI tick rate, hesitation, Ougi chance, Ramen threshold, and instant/aggressive gear logic).
+  - Upgraded Hard/Hardcore tactical AI behaviors (`ai_y_align`, `ai_combo_chain`, `ai_smart_kite`, `ai_focus_low_hp`, and Hardcore `ai_dodge_ougi`) while keeping Frog wave intervals consistent (`15.0s`) across all difficulty levels.
+  - Enabled `AIDirector` for the enemy team on `hard` and `hardcore` in `3v3`/`4v4`, and applied `coin_mult` (`0.75x`, `1x`, `1.5x`, `2x`) to match rewards in `SaveGame.record_match()` with difficulty labels shown in `Select`, `PauseLayer`, and `ResultScreen`.
 - Added comprehensive technical documentation in `PROJECT_OVERVIEW.md`.
 
 #### Changed

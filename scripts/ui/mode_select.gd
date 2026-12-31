@@ -264,6 +264,25 @@ func _on_mode(mode: String) -> void:
 	_play(SELECT_SOUND)
 	_refresh()
 
+const DIFF_UI := {
+	"easy": {
+		"bg": Color(0.08, 0.28, 0.14, 0.95),
+		"border": Color("#63e685"),
+	},
+	"normal": {
+		"bg": Color(0.11, 0.22, 0.38, 0.95),
+		"border": Color("#6eb5ff"),
+	},
+	"hard": {
+		"bg": Color(0.38, 0.20, 0.06, 0.95),
+		"border": Color("#ffaa44"),
+	},
+	"hardcore": {
+		"bg": Color(0.38, 0.08, 0.10, 0.95),
+		"border": Color("#ff5c5c"),
+	},
+}
+
 func _show_difficulty_popup(mode: String) -> void:
 	_close_difficulty_popup()
 	_pending_mode = mode
@@ -276,13 +295,13 @@ func _show_difficulty_popup(mode: String) -> void:
 	_root.add_child(_diff_overlay)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.65)
+	dim.color = Color(0, 0, 0, 0.68)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_diff_overlay.add_child(dim)
 
-	var pw := 268.0
-	var ph := 178.0
+	var pw := 220.0
+	var ph := 204.0
 	var panel := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.07, 0.11, 0.96)
@@ -295,7 +314,7 @@ func _show_difficulty_popup(mode: String) -> void:
 	_diff_overlay.add_child(panel)
 
 	var title := Label.new()
-	title.text = "%s — SELECT DIFFICULTY" % GameModes.title(mode)
+	title.text = "%s — DIFFICULTY" % GameModes.title(mode)
 	if _title_font != null:
 		title.add_theme_font_override("font", _title_font)
 	title.add_theme_font_size_override("font_size", maxi(9, int(12 * _scale)))
@@ -304,28 +323,30 @@ func _show_difficulty_popup(mode: String) -> void:
 	title.add_theme_constant_override("outline_size", maxi(1, int(2 * _scale)))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.position = Vector2(8.0, 8.0) * _scale
-	title.size = Vector2(pw - 16.0, 20.0) * _scale
+	title.position = Vector2(8.0, 6.0) * _scale
+	title.size = Vector2(pw - 16.0, 18.0) * _scale
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(title)
 
-	_add_diff_button(
-		panel, "NORMAL", "Standard frogs (15s) & classic pace",
-		Vector2(14.0, 36.0), Vector2(pw - 28.0, 42.0),
-		Color(0.11, 0.22, 0.36, 0.95), Color("#6eb5ff"),
-		_on_difficulty_picked.bind("normal"))
-
-	_add_diff_button(
-		panel, "HARDCORE", "Fast frogs (7.5s), BGM rotation & team AI",
-		Vector2(14.0, 86.0), Vector2(pw - 28.0, 42.0),
-		Color(0.36, 0.09, 0.10, 0.95), Color("#ff7070"),
-		_on_difficulty_picked.bind("hardcore"))
+	var y := 28.0
+	var btn_h := 30.0
+	var gap := 6.0
+	for diff_id in GameModes.DIFFICULTY_ORDER:
+		var d := GameModes.get_difficulty(diff_id)
+		var style: Dictionary = DIFF_UI.get(diff_id, DIFF_UI["normal"])
+		var heading := str(d.get("label", diff_id)).to_upper()
+		_add_diff_button(
+			panel, heading,
+			Vector2(18.0, y), Vector2(pw - 36.0, btn_h),
+			style["bg"], style["border"],
+			_on_difficulty_picked.bind(diff_id))
+		y += btn_h + gap
 
 	var cancel := Button.new()
 	cancel.text = "CANCEL"
 	cancel.focus_mode = Control.FOCUS_NONE
-	cancel.position = Vector2((pw - 96.0) * 0.5, 138.0) * _scale
-	cancel.size = Vector2(96.0, 28.0) * _scale
+	cancel.position = Vector2((pw - 96.0) * 0.5, y + 2.0) * _scale
+	cancel.size = Vector2(96.0, 26.0) * _scale
 	cancel.add_theme_font_size_override("font_size", maxi(9, int(11 * _scale)))
 	cancel.add_theme_color_override("font_color", Color.WHITE)
 	cancel.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -340,7 +361,7 @@ func _show_difficulty_popup(mode: String) -> void:
 	cancel.pressed.connect(_on_difficulty_cancel)
 	panel.add_child(cancel)
 
-func _add_diff_button(parent: Control, heading: String, subtitle: String,
+func _add_diff_button(parent: Control, heading: String,
 		pos: Vector2, sz: Vector2, bg: Color, border: Color, cb: Callable) -> void:
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
@@ -360,29 +381,16 @@ func _add_diff_button(parent: Control, heading: String, subtitle: String,
 	h.text = heading
 	if _font != null:
 		h.add_theme_font_override("font", _font)
-	h.add_theme_font_size_override("font_size", maxi(10, int(15 * _scale)))
+	h.add_theme_font_size_override("font_size", maxi(10, int(14 * _scale)))
 	h.add_theme_color_override("font_color", Color.WHITE)
 	h.add_theme_color_override("font_outline_color", Color.BLACK)
 	h.add_theme_constant_override("outline_size", maxi(1, int(2 * _scale)))
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.position = Vector2(0.0, 3.0) * _scale
-	h.size = Vector2(sz.x, 19.0) * _scale
+	h.position = Vector2.ZERO
+	h.size = sz * _scale
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(h)
-
-	var sub := Label.new()
-	sub.text = subtitle
-	sub.add_theme_font_size_override("font_size", maxi(7, int(9 * _scale)))
-	sub.add_theme_color_override("font_color", Color("#f0e6cc"))
-	sub.add_theme_color_override("font_outline_color", Color.BLACK)
-	sub.add_theme_constant_override("outline_size", maxi(1, int(1.5 * _scale)))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sub.position = Vector2(4.0, 23.0) * _scale
-	sub.size = Vector2(sz.x - 8.0, 15.0) * _scale
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(sub)
 
 func _on_difficulty_picked(diff: String) -> void:
 	var mode := _pending_mode
