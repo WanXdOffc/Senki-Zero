@@ -183,6 +183,7 @@ func _build() -> void:
 	var title_shadow := Label.new()
 	title_shadow.text = "NARUTO SENKI"
 	_Theme.style_label(title_shadow, 102, _Theme.VERMILION, true, 12, _Theme.INK)
+	title_shadow.add_theme_font_override("font", _Theme.display_font())
 	title_shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_shadow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_shadow.position = Vector2(8.0, 8.0)
@@ -193,6 +194,7 @@ func _build() -> void:
 	var title_main := Label.new()
 	title_main.text = "NARUTO SENKI"
 	_Theme.style_label(title_main, 102, _Theme.PAPER, true, 10, _Theme.INK)
+	title_main.add_theme_font_override("font", _Theme.display_font())
 	title_main.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_main.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_main.position = Vector2.ZERO
@@ -200,14 +202,14 @@ func _build() -> void:
 	title_main.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_wrap.add_child(title_main)
 
-	_stamp = _Theme.make_badge("SHINOBI ARENA", _Theme.OCHRE, _Theme.INK, _Theme.VERMILION, 18, Vector2(5.0, 5.0))
+	_stamp = _Theme.make_badge(Strings.t("intro.subtitle", "SHINOBI ARENA"), _Theme.OCHRE, _Theme.INK, _Theme.VERMILION, 18, Vector2(5.0, 5.0))
 	_stamp.position = Vector2(vp.x * 0.5 - 115.0, 154.0)
 	_stamp.modulate.a = 0.0
 	_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_wrap.add_child(_stamp)
 
 	_skip_lbl = Label.new()
-	_skip_lbl.text = "TAP / ANY KEY TO SKIP"
+	_skip_lbl.text = Strings.t("intro.skip", "TAP / ANY KEY TO SKIP")
 	_Theme.style_label(_skip_lbl, 11, _Theme.PAPER, false, 2, _Theme.INK, true)
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0

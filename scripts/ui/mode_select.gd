@@ -28,106 +28,114 @@ enum MenuState { ROOT, BATTLE_SUB, DIFFICULTY, COMING_SOON }
 
 const STATE_INPUT_LOCK := 0.14
 
-const MAIN_ITEMS := [
-	{
-		"id": "story",
-		"title": "STORY",
-		"tag": "COMING SOON",
-		"badge": "SHINOBI CHRONICLES  •  UNLOCK HEROES",
-		"soon_title": "STORY MODE — COMING SOON",
-		"soon_desc": "2D Story Chapters & Character Unlock system is currently in development.",
-	},
-	{
-		"id": "battle",
-		"title": "BATTLE",
-		"tag": "1v1 • 3v3 • 4v4",
-		"badge": "FREE BATTLE  •  4 AI DIFFICULTIES",
-	},
-	{
-		"id": "deathmatch",
-		"title": "DEATHMATCH",
-		"tag": "15 KILLS",
-		"badge": "15 KILLS  •  RANDOM HERO RESPAWN",
-	},
-	{
-		"id": "training",
-		"title": "TRAINING",
-		"tag": "PRACTICE",
-		"badge": "COMBO LAB  •  NO CD  •  DUMMY CONTROL",
-	},
-	{
-		"id": "lan",
-		"title": "LAN MODE (WI-FI)",
-		"tag": "COMING SOON",
-		"badge": "LOCAL WI-FI MULTIPLAYER",
-		"soon_title": "LAN MODE (WI-FI) — COMING SOON",
-		"soon_desc": "Local Wi-Fi PvP Multiplayer is currently in development.",
-	},
-]
+func _root_items() -> Array:
+	return [
+		{
+			"id": "story",
+			"coming_soon": true,
+			"title": Strings.t("mode.story.title", "STORY"),
+			"tag": Strings.t("mode.story.tag", "COMING SOON"),
+			"badge": Strings.t("mode.story.badge", "SHINOBI CHRONICLES  •  UNLOCK HEROES"),
+			"soon_title": Strings.t("mode.story.soon_title", "STORY MODE — COMING SOON"),
+			"soon_desc": Strings.t("mode.story.soon_desc", "2D Story Chapters & Character Unlock system is currently in development."),
+		},
+		{
+			"id": "battle",
+			"coming_soon": false,
+			"title": Strings.t("mode.battle.title", "BATTLE"),
+			"tag": Strings.t("mode.battle.tag", "1v1 • 3v3 • 4v4"),
+			"badge": Strings.t("mode.battle.badge", "FREE BATTLE  •  4 AI DIFFICULTIES"),
+		},
+		{
+			"id": "deathmatch",
+			"coming_soon": false,
+			"title": Strings.t("mode.deathmatch.title", "DEATHMATCH"),
+			"tag": Strings.t("mode.deathmatch.tag", "15 KILLS"),
+			"badge": Strings.t("mode.deathmatch.badge", "15 KILLS  •  RANDOM HERO RESPAWN"),
+		},
+		{
+			"id": "training",
+			"coming_soon": false,
+			"title": Strings.t("mode.training.title", "TRAINING"),
+			"tag": Strings.t("mode.training.tag", "PRACTICE"),
+			"badge": Strings.t("mode.training.badge", "COMBO LAB  •  NO CD  •  DUMMY CONTROL"),
+		},
+		{
+			"id": "lan",
+			"coming_soon": true,
+			"title": Strings.t("mode.lan.title", "LAN MODE (WI-FI)"),
+			"tag": Strings.t("mode.lan.tag", "COMING SOON"),
+			"badge": Strings.t("mode.lan.badge", "LOCAL WI-FI MULTIPLAYER"),
+			"soon_title": Strings.t("mode.lan.soon_title", "LAN MODE (WI-FI) — COMING SOON"),
+			"soon_desc": Strings.t("mode.lan.soon_desc", "Local Wi-Fi PvP Multiplayer is currently in development."),
+		},
+	]
 
-const BATTLE_ITEMS := [
-	{
-		"id": "1v1",
-		"title": "1 VS 1",
-		"tag": "RIVAL DUEL",
-		"badge": "FULL LEVEL 6  •  3000 COINS  •  PURE DUEL",
-	},
-	{
-		"id": "3v3",
-		"title": "3 VS 3",
-		"tag": "SHINOBI SQUAD",
-		"badge": "CLASSIC 3v3 TEAM BATTLE",
-	},
-	{
-		"id": "4v4",
-		"title": "4 VS 4",
-		"tag": "GREAT NINJA WAR",
-		"badge": "ALL-OUT 4v4 ARENA WAR",
-	},
-]
+func _battle_sub_items() -> Array:
+	return [
+		{
+			"id": "1v1",
+			"title": Strings.t("mode.1v1.title", "1 VS 1"),
+			"tag": Strings.t("mode.1v1.tag", "RIVAL DUEL"),
+			"badge": Strings.t("mode.1v1.badge", "FULL LEVEL 6  •  3000 COINS  •  PURE DUEL"),
+		},
+		{
+			"id": "3v3",
+			"title": Strings.t("mode.3v3.title", "3 VS 3"),
+			"tag": Strings.t("mode.3v3.tag", "SHINOBI SQUAD"),
+			"badge": Strings.t("mode.3v3.badge", "CLASSIC 3v3 TEAM BATTLE"),
+		},
+		{
+			"id": "4v4",
+			"title": Strings.t("mode.4v4.title", "4 VS 4"),
+			"tag": Strings.t("mode.4v4.tag", "GREAT NINJA WAR"),
+			"badge": Strings.t("mode.4v4.badge", "ALL-OUT 4v4 ARENA WAR"),
+		},
+	]
 
-const DIFF_ITEMS := [
-	{
-		"id": "easy",
-		"title": "EASY",
-		"tag": "GENIN",
-		"coin": "0.75x COINS",
-		"accent": COLOR_EASY,
-		"hero": "Naruto",
-		"blurb": "Relaxed reaction speed. Enemy AI hesitates before skills, skips substitution logs, and rarely uses Ougi.",
-		"stats": [0.25, 0.25, 0.35, 0.38],
-	},
-	{
-		"id": "normal",
-		"title": "NORMAL",
-		"tag": "CHUNIN",
-		"coin": "1.0x COINS",
-		"accent": COLOR_NORMAL,
-		"hero": "Kakashi",
-		"blurb": "Balanced shinobi combat. Standard stats, Y-axis alignment, steady gear buys, and regular Ougi usage.",
-		"stats": [0.55, 0.52, 0.55, 0.50],
-	},
-	{
-		"id": "hard",
-		"title": "HARD",
-		"tag": "JONIN",
-		"coin": "1.5x COINS",
-		"accent": COLOR_HARD,
-		"hero": "Itachi",
-		"blurb": "Aggressive tactics. Combo chaining, smart kiting, low-HP focus, fast gear buys, and coordinated squad AI.",
-		"stats": [0.82, 0.84, 0.78, 0.75],
-	},
-	{
-		"id": "hardcore",
-		"title": "HARDCORE",
-		"tag": "KAGE",
-		"coin": "2.0x COINS",
-		"accent": COLOR_HARDCORE,
-		"hero": "Pain",
-		"blurb": "Relentless Kage AI. Dodges Ougis, instant counter-substitutions, peak stats, and intense soundtrack.",
-		"stats": [1.0, 1.0, 1.0, 1.0],
-	},
-]
+func _difficulty_items() -> Array:
+	return [
+		{
+			"id": "easy",
+			"title": Strings.t("diff.easy.title", "EASY"),
+			"tag": Strings.t("diff.easy.tag", "GENIN"),
+			"coin": Strings.t("diff.easy.coin", "0.75x COINS"),
+			"accent": COLOR_EASY,
+			"hero": "Naruto",
+			"blurb": Strings.t("diff.easy.blurb", "Relaxed reaction speed. Enemy AI hesitates before skills, skips substitution logs, and rarely uses Ougi."),
+			"stats": [0.25, 0.25, 0.35, 0.38],
+		},
+		{
+			"id": "normal",
+			"title": Strings.t("diff.normal.title", "NORMAL"),
+			"tag": Strings.t("diff.normal.tag", "CHUNIN"),
+			"coin": Strings.t("diff.normal.coin", "1.0x COINS"),
+			"accent": COLOR_NORMAL,
+			"hero": "Kakashi",
+			"blurb": Strings.t("diff.normal.blurb", "Balanced shinobi combat. Standard stats, Y-axis alignment, steady gear buys, and regular Ougi usage."),
+			"stats": [0.55, 0.52, 0.55, 0.50],
+		},
+		{
+			"id": "hard",
+			"title": Strings.t("diff.hard.title", "HARD"),
+			"tag": Strings.t("diff.hard.tag", "JONIN"),
+			"coin": Strings.t("diff.hard.coin", "1.5x COINS"),
+			"accent": COLOR_HARD,
+			"hero": "Itachi",
+			"blurb": Strings.t("diff.hard.blurb", "Aggressive tactics. Combo chaining, smart kiting, low-HP focus, fast gear buys, and coordinated squad AI."),
+			"stats": [0.82, 0.84, 0.78, 0.75],
+		},
+		{
+			"id": "hardcore",
+			"title": Strings.t("diff.hardcore.title", "HARDCORE"),
+			"tag": Strings.t("diff.hardcore.tag", "KAGE"),
+			"coin": Strings.t("diff.hardcore.coin", "2.0x COINS"),
+			"accent": COLOR_HARDCORE,
+			"hero": "Pain",
+			"blurb": Strings.t("diff.hardcore.blurb", "Relentless Kage AI. Dodges Ougis, instant counter-substitutions, peak stats, and intense soundtrack."),
+			"stats": [1.0, 1.0, 1.0, 1.0],
+		},
+	]
 
 var _parallax: Node = null
 var _bg_layer: Control = null
@@ -169,7 +177,14 @@ func _ready() -> void:
 
 	_build_all()
 	_bind_save_signals()
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
 	get_viewport().size_changed.connect(_on_resized)
+
+func _on_language_changed(_lang: String) -> void:
+	_build_all()
 
 func _process(delta: float) -> void:
 	if _input_lock > 0.0:
@@ -185,7 +200,7 @@ func _bind_save_signals() -> void:
 
 func _on_coin_changed(val: int) -> void:
 	if is_instance_valid(_coin_lbl):
-		_coin_lbl.text = "%d COINS" % val
+		_coin_lbl.text = Strings.t("common.coins_fmt", "%d COINS", [val])
 
 func _on_resized() -> void:
 	_build_all()
@@ -205,11 +220,11 @@ func _get_coins() -> int:
 func _current_items() -> Array:
 	match _state:
 		MenuState.BATTLE_SUB:
-			return BATTLE_ITEMS
+			return _battle_sub_items()
 		MenuState.DIFFICULTY:
-			return DIFF_ITEMS
+			return _difficulty_items()
 		_:
-			return MAIN_ITEMS
+			return _root_items()
 
 func _current_focus() -> int:
 	match _state:
@@ -371,7 +386,7 @@ func _build_ui_layer(vp: Vector2) -> void:
 	add_child(_ui_layer)
 
 	# Top Header Bar
-	var back_btn := _make_comic_button("◂  BACK", Vector2(126.0, 44.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 15)
+	var back_btn := _make_comic_button(Strings.t("common.back", "◂  BACK"), Vector2(126.0, 44.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 15)
 	back_btn.position = Vector2(28.0, 26.0)
 	back_btn.pressed.connect(_on_back_pressed)
 	_ui_layer.add_child(back_btn)
@@ -394,7 +409,7 @@ func _build_ui_layer(vp: Vector2) -> void:
 	_ui_layer.add_child(_header_sub_lbl)
 
 	# Coin badge top-right
-	var coin_badge := _Theme.make_badge("%d COINS" % _get_coins(), _Theme.PAPER, _Theme.INK, _Theme.OCHRE, 15, Vector2(4.0, 4.0))
+	var coin_badge := _Theme.make_badge(Strings.t("common.coins_fmt", "%d COINS", [_get_coins()]), _Theme.PAPER, _Theme.INK, _Theme.OCHRE, 15, Vector2(4.0, 4.0))
 	coin_badge.position = Vector2(vp.x - 196.0, 28.0)
 	coin_badge.custom_minimum_size = Vector2(162.0, 38.0)
 	coin_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -414,7 +429,7 @@ func _build_ui_layer(vp: Vector2) -> void:
 
 	# Bottom subtle navigation hint strip (right aligned under preview)
 	var hint := Label.new()
-	hint.text = "W / S  OR  SCROLL  TO  SELECT   •   TAP  AGAIN  OR  ENTER  TO  CONFIRM   •   ESC  BACK"
+	hint.text = Strings.t("mode.hint", "W / S  OR  SCROLL  TO  SELECT   •   TAP  AGAIN  OR  ENTER  TO  CONFIRM   •   ESC  BACK")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.position = Vector2(vp.x * 0.425, vp.y - 44.0)
 	hint.size = Vector2(vp.x - vp.x * 0.425 - 34.0, 26.0)
@@ -432,6 +447,8 @@ func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
 	btn.size = sz
 	btn.custom_minimum_size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", font_px)
@@ -452,15 +469,15 @@ func _update_header_text() -> void:
 		return
 	match _state:
 		MenuState.BATTLE_SUB:
-			_header_lbl.text = "BATTLE MODE"
-			_header_sub_lbl.text = "SELECT MATCH FORMAT"
+			_header_lbl.text = Strings.t("mode.battle_header", "BATTLE MODE")
+			_header_sub_lbl.text = Strings.t("mode.battle_header_sub", "SELECT MATCH FORMAT")
 		MenuState.DIFFICULTY:
 			var mode_title: String = _pending_battle_mode.to_upper().replace("V", " VS ")
-			_header_lbl.text = "%s  •  DIFFICULTY" % mode_title
-			_header_sub_lbl.text = "CHOOSE ENEMY AI STRENGTH"
+			_header_lbl.text = Strings.t("mode.diff_header_fmt", "%s  •  DIFFICULTY", [mode_title])
+			_header_sub_lbl.text = Strings.t("mode.diff_header_sub", "CHOOSE ENEMY AI STRENGTH")
 		_:
-			_header_lbl.text = "GAME MODE"
-			_header_sub_lbl.text = "CHOOSE YOUR SHINOBI PATH"
+			_header_lbl.text = Strings.t("mode.header", "GAME MODE")
+			_header_sub_lbl.text = Strings.t("mode.header_sub", "CHOOSE YOUR SHINOBI PATH")
 
 func _rebuild_list(animate: bool) -> void:
 	_update_header_text()
@@ -531,25 +548,26 @@ func _rebuild_list(animate: bool) -> void:
 
 		# Tag pill / sublabel
 		var tag_text: String = str(def.get("tag", ""))
+		var is_soon: bool = bool(def.get("coming_soon", false))
 		var coin_text: String = str(def.get("coin", ""))
 		var sub_lbl := Label.new()
 		sub_lbl.text = ("%s   •   %s" % [tag_text, coin_text]) if coin_text != "" else tag_text
 		sub_lbl.position = Vector2(46.0, item_h - 24.0)
 		sub_lbl.size = Vector2(card_w - 76.0, 18.0)
 		sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sub_col: Color = _Theme.OCHRE if tag_text != "COMING SOON" else Color("#C8BFA8")
+		var sub_col: Color = Color("#C8BFA8") if is_soon else _Theme.OCHRE
 		_Theme.style_label(sub_lbl, 11, sub_col, false, 2, _Theme.INK, true)
 		holder.add_child(sub_lbl)
 
 		# Right-side action/rank stamp for active clarity
 		var stamp := Label.new()
-		stamp.text = "SOON" if tag_text == "COMING SOON" else (str(def.get("tag", "")) if _state == MenuState.DIFFICULTY else "GO")
+		stamp.text = Strings.t("mode.soon_short", "SOON") if is_soon else (str(def.get("tag", "")) if _state == MenuState.DIFFICULTY else "GO")
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		stamp.position = Vector2(card_w - 118.0, 12.0)
 		stamp.size = Vector2(86.0, 22.0)
 		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_Theme.style_label(stamp, 11, _Theme.PAPER, false, 2, _Theme.INK, true)
-		stamp.visible = (tag_text == "COMING SOON")
+		stamp.visible = is_soon
 		holder.add_child(stamp)
 
 		var idx: int = i
@@ -564,7 +582,7 @@ func _rebuild_list(animate: bool) -> void:
 			"sub": sub_lbl,
 			"shadow": shadow,
 			"hover_col": hover_col,
-			"tag": tag_text,
+			"is_soon": is_soon,
 		})
 
 	_apply_focus_visuals(false)
@@ -611,7 +629,7 @@ func _apply_focus_visuals(animate: bool) -> void:
 		var shadow: ColorRect = e["shadow"]
 		var base_pos: Vector2 = e["base_pos"]
 		var is_active: bool = (i == active)
-		var is_soon: bool = (str(e["tag"]) == "COMING SOON")
+		var is_soon: bool = bool(e.get("is_soon", false))
 
 		var target_pos: Vector2 = base_pos + Vector2(18.0 if is_active else 0.0, 0.0)
 		var target_scale: Vector2 = Vector2(1.045, 1.045) if is_active else Vector2.ONE
@@ -648,15 +666,15 @@ func _apply_focus_visuals(animate: bool) -> void:
 # ---------------------------------------------------------------------------
 
 func _confirm_button_text(def: Dictionary) -> String:
-	if str(def.get("tag", "")) == "COMING SOON":
-		return "INFO  ▸"
+	if bool(def.get("coming_soon", false)):
+		return Strings.t("mode.btn_info", "INFO  ▸")
 	if _state == MenuState.DIFFICULTY:
-		return "SELECT %s  ▸" % str(def.get("title", "")).to_upper()
+		return Strings.t("mode.btn_select_fmt", "SELECT %s  ▸", [str(def.get("title", "")).to_upper()])
 	if _state == MenuState.BATTLE_SUB:
-		return "DIFFICULTY  ▸"
+		return Strings.t("mode.btn_difficulty", "DIFFICULTY  ▸")
 	if str(def.get("id", "")) == "battle":
-		return "BATTLE  ▸"
-	return "START  ▸"
+		return Strings.t("mode.btn_battle", "BATTLE  ▸")
+	return Strings.t("mode.btn_start", "START  ▸")
 
 func _activate_index(idx: int) -> void:
 	if _leaving or _input_lock > 0.0 or _state == MenuState.COMING_SOON:
@@ -879,7 +897,7 @@ func _add_preview_ribbon(sz: Vector2, title_text: String, badge_text: String, ac
 
 	var items: Array = _current_items()
 	var active_idx: int = _current_focus()
-	var c_text: String = "CONFIRM  ▸"
+	var c_text: String = Strings.t("common.confirm", "CONFIRM  ▸")
 	if active_idx >= 0 and active_idx < items.size():
 		c_text = _confirm_button_text(items[active_idx])
 	var confirm_bg: Color = accent if _state == MenuState.DIFFICULTY else _Theme.VERMILION
@@ -982,8 +1000,8 @@ func _preview_story(sz: Vector2, badge: String) -> void:
 	_add_hero_cutout("Kakashi", Rect2(14.0, 26.0, sz.x * 0.36, area_h * 0.90), false, false, _Theme.INK, _Theme.VERMILION)
 	_add_hero_cutout("Sasuke", Rect2(sz.x * 0.22, 62.0, sz.x * 0.32, area_h * 0.84), false, false, _Theme.INK, _Theme.INK)
 	_add_hero_cutout("Naruto", Rect2(sz.x * 0.08, 72.0, sz.x * 0.38, area_h * 0.88), false, false, _Theme.INK, _Theme.OCHRE)
-	_add_corner_stamp("COMING SOON", Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
-	_add_preview_ribbon(sz, "STORY MODE", badge, _Theme.OCHRE)
+	_add_corner_stamp(Strings.t("mode.coming_soon", "COMING SOON"), Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
+	_add_preview_ribbon(sz, Strings.t("mode.story.preview", "STORY MODE"), badge, _Theme.OCHRE)
 
 func _preview_battle_hub(sz: Vector2, badge: String) -> void:
 	_add_stage_bg(sz, _Theme.INK, _Theme.PAPER, _Theme.VERMILION, 0.49)
@@ -998,8 +1016,8 @@ func _preview_battle_hub(sz: Vector2, badge: String) -> void:
 	_add_hero_cutout("Kakashi", Rect2(sz.x * 0.02, area_h * 0.30, sz.x * 0.28, area_h * 0.72), false, false, _Theme.INK, _Theme.INK)
 	_add_hero_cutout("Itachi", Rect2(sz.x * 0.70, area_h * 0.26, sz.x * 0.28, area_h * 0.74), true, false, _Theme.INK, _Theme.VERMILION)
 	_add_vs_emblem(Vector2(sz.x * 0.50, area_h * 0.48), 54)
-	_add_corner_stamp("KONOHA  VS  AKATSUKI", Vector2(20.0, 18.0), _Theme.INK, _Theme.PAPER)
-	_add_preview_ribbon(sz, "FREE BATTLE", badge, _Theme.VERMILION)
+	_add_corner_stamp(Strings.t("mode.battle.stamp", "KONOHA  VS  AKATSUKI"), Vector2(20.0, 18.0), _Theme.INK, _Theme.PAPER)
+	_add_preview_ribbon(sz, Strings.t("mode.battle.preview", "FREE BATTLE"), badge, _Theme.VERMILION)
 
 func _preview_deathmatch(sz: Vector2, badge: String) -> void:
 	_add_stage_bg(sz, Color("#3B0A0A"), Color("#8E1616"), _Theme.OCHRE, 0.52)
@@ -1009,8 +1027,8 @@ func _preview_deathmatch(sz: Vector2, badge: String) -> void:
 	_add_hero_cutout("Gaara", Rect2(sz.x * 0.18, 42.0, sz.x * 0.32, area_h * 0.86), false, false, _Theme.INK, _Theme.OCHRE)
 	_add_hero_cutout("Tobi", Rect2(sz.x * 0.48, 40.0, sz.x * 0.32, area_h * 0.88), true, false, _Theme.INK, _Theme.VERMILION)
 	_add_hero_cutout("Lee", Rect2(sz.x * 0.30, 56.0, sz.x * 0.40, area_h * 0.90), false, false, _Theme.INK, _Theme.INK)
-	_add_corner_stamp("FIRST TO 15 KILLS", Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
-	_add_preview_ribbon(sz, "DEATHMATCH", badge, _Theme.OCHRE)
+	_add_corner_stamp(Strings.t("mode.deathmatch.stamp", "FIRST TO 15 KILLS"), Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
+	_add_preview_ribbon(sz, Strings.t("mode.deathmatch.title", "DEATHMATCH"), badge, _Theme.OCHRE)
 
 func _preview_training(sz: Vector2, badge: String) -> void:
 	var area_h: float = sz.y - 92.0
@@ -1041,8 +1059,8 @@ func _preview_training(sz: Vector2, badge: String) -> void:
 
 	_add_hero_cutout("Kakashi", Rect2(sz.x * 0.50, 32.0, sz.x * 0.44, area_h * 0.92), true, false, _Theme.INK, _Theme.INK)
 	_add_hero_cutout("Naruto", Rect2(sz.x * 0.08, 44.0, sz.x * 0.44, area_h * 0.90), false, false, _Theme.INK, _Theme.OCHRE)
-	_add_corner_stamp("TRAINING LAB", Vector2(22.0, 20.0), _Theme.PAPER, _Theme.INK)
-	_add_preview_ribbon(sz, "TRAINING MODE", badge, _Theme.OCHRE)
+	_add_corner_stamp(Strings.t("mode.training.stamp", "TRAINING LAB"), Vector2(22.0, 20.0), _Theme.PAPER, _Theme.INK)
+	_add_preview_ribbon(sz, Strings.t("mode.training.preview", "TRAINING MODE"), badge, _Theme.OCHRE)
 
 func _preview_lan(sz: Vector2, badge: String) -> void:
 	_add_stage_bg(sz, _Theme.CHARCOAL, _Theme.INK, _Theme.OCHRE, 0.50)
@@ -1078,13 +1096,13 @@ func _preview_lan(sz: Vector2, badge: String) -> void:
 	_preview_content.add_child(bolt_core)
 
 	# Wi-Fi arc waves in center
-	var badge_wifi := _Theme.make_badge("LOCAL WI-FI  ⚡", _Theme.INK, _Theme.OCHRE, _Theme.VERMILION, 14, Vector2(4.0, 4.0))
+	var badge_wifi := _Theme.make_badge(Strings.t("mode.lan.wifi", "LOCAL WI-FI  ⚡"), _Theme.INK, _Theme.OCHRE, _Theme.VERMILION, 14, Vector2(4.0, 4.0))
 	badge_wifi.position = Vector2(cx - 86.0, cy - 20.0)
 	badge_wifi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_content.add_child(badge_wifi)
 
-	_add_corner_stamp("COMING SOON", Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
-	_add_preview_ribbon(sz, "LAN MODE (WI-FI)", badge, _Theme.OCHRE)
+	_add_corner_stamp(Strings.t("mode.coming_soon", "COMING SOON"), Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
+	_add_preview_ribbon(sz, Strings.t("mode.lan.title", "LAN MODE (WI-FI)"), badge, _Theme.OCHRE)
 
 func _preview_1v1(sz: Vector2, badge: String) -> void:
 	var area_h: float = sz.y - 92.0
@@ -1097,8 +1115,8 @@ func _preview_1v1(sz: Vector2, badge: String) -> void:
 		PackedVector2Array([Vector2(sz.x * 0.50 + skew, 0), Vector2(sz.x, 0), Vector2(sz.x, area_h), Vector2(sz.x * 0.50 - skew, area_h)]),
 		_Theme.CHARCOAL, "Sasuke", Rect2(sz.x * 0.42, 14.0, sz.x * 0.58, area_h), true)
 	_add_vs_emblem(Vector2(sz.x * 0.50, area_h * 0.48), 64)
-	_add_corner_stamp("RIVAL DUEL", Vector2(22.0, 20.0), _Theme.VERMILION, _Theme.PAPER)
-	_add_preview_ribbon(sz, "1 VS 1 DUEL", badge, _Theme.VERMILION)
+	_add_corner_stamp(Strings.t("mode.1v1.tag", "RIVAL DUEL"), Vector2(22.0, 20.0), _Theme.VERMILION, _Theme.PAPER)
+	_add_preview_ribbon(sz, Strings.t("mode.1v1.preview", "1 VS 1 DUEL"), badge, _Theme.VERMILION)
 
 func _preview_3v3(sz: Vector2, badge: String) -> void:
 	var area_h: float = sz.y - 92.0
@@ -1122,8 +1140,8 @@ func _preview_3v3(sz: Vector2, badge: String) -> void:
 			Vector2(x0 - (slant * 0.5 if i > 0 else 0.0), area_h),
 		])
 		_add_slanted_strip(pts, fills[i], heroes[i], Rect2(x0 - 20.0, 12.0, strip_w + 40.0, area_h))
-	_add_corner_stamp("SHINOBI SQUAD", Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
-	_add_preview_ribbon(sz, "3 VS 3 TEAM BATTLE", badge, _Theme.VERMILION)
+	_add_corner_stamp(Strings.t("mode.3v3.tag", "SHINOBI SQUAD"), Vector2(22.0, 20.0), _Theme.OCHRE, _Theme.INK)
+	_add_preview_ribbon(sz, Strings.t("mode.3v3.preview", "3 VS 3 TEAM BATTLE"), badge, _Theme.VERMILION)
 
 func _preview_4v4(sz: Vector2, badge: String) -> void:
 	var area_h: float = sz.y - 92.0
@@ -1147,8 +1165,8 @@ func _preview_4v4(sz: Vector2, badge: String) -> void:
 			Vector2(x0 - (slant * 0.5 if i > 0 else 0.0), area_h),
 		])
 		_add_slanted_strip(pts, fills[i], heroes[i], Rect2(x0 - 24.0, 10.0, strip_w + 48.0, area_h))
-	_add_corner_stamp("GREAT NINJA WAR", Vector2(22.0, 20.0), _Theme.VERMILION, _Theme.PAPER)
-	_add_preview_ribbon(sz, "4 VS 4 ARENA WAR", badge, _Theme.OCHRE)
+	_add_corner_stamp(Strings.t("mode.4v4.tag", "GREAT NINJA WAR"), Vector2(22.0, 20.0), _Theme.VERMILION, _Theme.PAPER)
+	_add_preview_ribbon(sz, Strings.t("mode.4v4.preview", "4 VS 4 ARENA WAR"), badge, _Theme.OCHRE)
 
 func _preview_difficulty(sz: Vector2, def: Dictionary) -> void:
 	var accent: Color = def.get("accent", _Theme.VERMILION)
@@ -1175,13 +1193,18 @@ func _preview_difficulty(sz: Vector2, def: Dictionary) -> void:
 	_preview_content.add_child(rank_lbl)
 
 	var coin_fg: Color = _Theme.INK if accent == COLOR_HARD else _Theme.PAPER
-	var coin_badge := _Theme.make_badge("REWARD: %s" % coin_bonus, accent, coin_fg, _Theme.INK, 14, Vector2(4.0, 4.0))
+	var coin_badge := _Theme.make_badge(Strings.t("mode.reward_fmt", "REWARD: %s", [coin_bonus]), accent, coin_fg, _Theme.INK, 14, Vector2(4.0, 4.0))
 	coin_badge.position = Vector2(28.0, 102.0)
 	coin_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_content.add_child(coin_badge)
 
 	# 4 tactical AI rating bars
-	var bar_names := ["AI REACTION", "TACTICS", "ENEMY STATS", "COIN BONUS"]
+	var bar_names := [
+		Strings.t("mode.stat_reaction", "AI REACTION"),
+		Strings.t("mode.stat_tactics", "TACTICS"),
+		Strings.t("mode.stat_enemy", "ENEMY STATS"),
+		Strings.t("mode.stat_coin", "COIN BONUS"),
+	]
 	var bar_y: float = 166.0
 	var bar_w: float = sz.x * 0.42
 	for i in 4:
@@ -1270,7 +1293,7 @@ func _show_coming_soon(title_text: String, desc_text: String) -> void:
 	box.add_child(header)
 
 	var tag_lbl := Label.new()
-	tag_lbl.text = "UNDER DEVELOPMENT"
+	tag_lbl.text = Strings.t("mode.under_dev", "UNDER DEVELOPMENT")
 	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tag_lbl.size = header.size
@@ -1297,7 +1320,7 @@ func _show_coming_soon(title_text: String, desc_text: String) -> void:
 	_Theme.style_label(desc, 16, _Theme.CHARCOAL, false, 0, _Theme.INK, true)
 	box.add_child(desc)
 
-	var ok_btn := _make_comic_button("OK / BACK", Vector2(200.0, 48.0), _Theme.INK, _Theme.PAPER, _Theme.VERMILION, _Theme.PAPER, 16)
+	var ok_btn := _make_comic_button(Strings.t("mode.ok_back", "OK / BACK"), Vector2(200.0, 48.0), _Theme.INK, _Theme.PAPER, _Theme.VERMILION, _Theme.PAPER, 16)
 	ok_btn.position = Vector2((pw - 200.0) * 0.5, ph - 72.0)
 	ok_btn.pressed.connect(_close_coming_soon)
 	box.add_child(ok_btn)

@@ -34,6 +34,92 @@ const KEYCAP_MAP := {
 
 const GEAR_SLOT_IDS := ["gear_a", "gear_b", "gear_c"]
 
+class _SumiJoystick extends Control:
+	var knob_offset: Vector2 = Vector2.ZERO
+	var active: bool = false
+	var dir_vec: Vector2 = Vector2.ZERO
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.46
+		var ink := Color("#141518")
+		var paper := Color("#F4EFE6")
+		var vermilion := Color("#D92B2B")
+		var ochre := Color("#F2A900")
+		var charcoal := Color("#23252A")
+
+		# Hard offset shadow ring
+		draw_circle(c + Vector2(2.0, 2.0), r, Color(ink.r, ink.g, ink.b, 0.42))
+		# Outer semi-transparent dark ring + crisp border
+		draw_circle(c, r, Color(ink.r, ink.g, ink.b, 0.44))
+		draw_arc(c, r, 0.0, TAU, 48, paper if not active else ochre, 2.0, true)
+		draw_arc(c, r * 0.68, 0.0, TAU, 36, Color(paper.r, paper.g, paper.b, 0.16), 1.0, true)
+
+		# 4 directional chevron arrows
+		var dirs: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
+		for d in dirs:
+			var lit: bool = active and dir_vec.dot(d) > 0.35
+			var tip: Vector2 = c + d * (r * 0.88)
+			var perp := Vector2(-d.y, d.x)
+			var base_c: Vector2 = c + d * (r * 0.72)
+			var col: Color = ochre if lit else Color(paper.r, paper.g, paper.b, 0.55)
+			draw_colored_polygon(PackedVector2Array([tip, base_c + perp * 4.5, base_c - perp * 4.5]), col)
+
+		# Inner movable knob
+		var kr: float = r * 0.42
+		var kc: Vector2 = c + knob_offset
+		draw_circle(kc + Vector2(2.0, 2.0), kr, Color(ink.r, ink.g, ink.b, 0.55))
+		draw_circle(kc, kr, vermilion if active else charcoal)
+		draw_arc(kc, kr, 0.0, TAU, 32, ochre if active else paper, 2.2, true)
+		draw_circle(kc, kr * 0.28, ochre if active else Color(paper.r, paper.g, paper.b, 0.65))
+
+class _AttackGlyph extends Control:
+	func _draw() -> void:
+		var w: float = size.x
+		var h: float = size.y
+		var ink := Color("#141518")
+		var paper := Color("#F4EFE6")
+		var vermilion := Color("#D92B2B")
+		var ochre := Color("#F2A900")
+
+		# Hard offset shadow + dark comic body
+		draw_rect(Rect2(3.0, 3.0, w - 3.0, h - 3.0), ink, true)
+		draw_rect(Rect2(0.0, 0.0, w - 3.0, h - 3.0), ink, true)
+		# Diagonal vermilion corner slash accent
+		var s: float = w - 3.0
+		var sh: float = h - 3.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(s * 0.58, 2.0),
+			Vector2(s - 2.0, 2.0),
+			Vector2(s - 2.0, sh * 0.42),
+		]), vermilion)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(2.0, sh * 0.62),
+			Vector2(s * 0.38, sh - 2.0),
+			Vector2(2.0, sh - 2.0),
+		]), Color(vermilion.r, vermilion.g, vermilion.b, 0.55))
+		# Outer sharp border
+		draw_rect(Rect2(0.0, 0.0, s, sh), paper, false, 2.4)
+		# Crossed kunai / blade slash vector glyph
+		var c := Vector2(s * 0.5, sh * 0.5)
+		var b: float = minf(s, sh) * 0.30
+		# Main diagonal blade
+		draw_colored_polygon(PackedVector2Array([
+			c + Vector2(b * 1.15, -b * 1.15),
+			c + Vector2(b * 0.15, -b * 0.55),
+			c + Vector2(-b * 0.72, b * 0.32),
+			c + Vector2(-b * 0.32, b * 0.72),
+			c + Vector2(b * 0.55, -b * 0.15),
+		]), paper)
+		# Highlight glint along blade spine
+		draw_line(c + Vector2(b * 1.0, -b * 1.0), c + Vector2(-b * 0.45, b * 0.45), ochre, 1.8, true)
+		# Handle + pommel ring
+		draw_line(c + Vector2(-b * 0.52, b * 0.52), c + Vector2(-b * 0.92, b * 0.92), vermilion, 3.0, true)
+		draw_arc(c + Vector2(-b * 1.05, b * 1.05), maxf(2.5, b * 0.22), 0.0, TAU, 16, paper, 1.6, true)
+		# Secondary speed slash arc
+		draw_arc(c, b * 1.18, deg_to_rad(-118.0), deg_to_rad(-28.0), 18, ochre, 2.0, true)
+		draw_arc(c, b * 1.18, deg_to_rad(62.0), deg_to_rad(145.0), 18, Color(paper.r, paper.g, paper.b, 0.72), 1.6, true)
+
 var scale_s := 1.0
 var design_w := 570.0
 var ui_s := 1.0
@@ -41,11 +127,13 @@ var player: BattleCharacter
 
 var _root: Control
 var _joy_region: Control
-var _joy_base: Sprite2D
-var _joy_thumb: Sprite2D
-var _joy_thumb_home := Vector2.ZERO
+var _joy_widget: _SumiJoystick
 var _joy_base_center := Vector2.ZERO
 var _joy_active := false
+var _joy_size_px := Vector2(88.0, 88.0)
+var _touch_mode := false
+var _editor_forcing_joy := false
+var _breath_t := 0.0
 
 # Sumi-Manga Top-Left Status Panel
 var _hero_name_lbl: Label
@@ -117,13 +205,28 @@ func _init() -> void:
 	_minimap = _BattleMinimap.new()
 	_kill_feed = _KillFeed.new()
 	_combo = _ComboCounter.new()
-	_show_keycaps = not OS.has_feature("mobile")
+	_touch_mode = OS.has_feature("mobile")
+	_show_keycaps = not _touch_mode
 
 func _ready() -> void:
+	_ready_setup_lang()
 	layer = 10
 	BattleContext.register_hud(self)
 	_build()
 	get_viewport().size_changed.connect(_rebuild)
+
+func _ready_setup_lang() -> void:
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
+
+func _on_language_changed(_lang: String) -> void:
+	_reset_label_caches()
+	if is_instance_valid(_pause_label):
+		_pause_label.text = Strings.t("hud.paused", "PAUSED")
+	if _training_ui != null:
+		_training_ui.refresh()
 
 func _rebuild() -> void:
 	if _root != null:
@@ -197,10 +300,10 @@ func _build() -> void:
 	_build_status_panel(vp)
 	_build_score_banner(vp)
 	_build_buttons()
-	_build_minimap()
+	var mm_rect: Rect2 = _build_minimap()
 	_build_training_tools()
 	_build_pause()
-	_kill_feed.attach(_root, scale_s)
+	_kill_feed.attach(_root, scale_s, mm_rect, ui_s)
 	_combo.attach(_root, vp)
 	_schedule_opening()
 
@@ -238,11 +341,12 @@ func play_opening() -> void:
 	sp.animation_finished.connect(sp.queue_free)
 
 # ---------------------------------------------------------------------------
-# Virtual Joystick (100% HudLayout / LayoutEditor compatible)
+# Virtual Joystick — Sumi-Manga Style & Auto-Hide on PC
 # ---------------------------------------------------------------------------
 
 func _build_joystick(_vp: Vector2) -> void:
 	_joy_home_center = _layout_center("joystick", 68.0, 56.0)
+	_joy_size_px = Vector2(90.0, 90.0) * scale_s
 
 	_joy_region = Control.new()
 	_joy_region.name = "JoyRegion"
@@ -250,30 +354,46 @@ func _build_joystick(_vp: Vector2) -> void:
 	_joy_region.gui_input.connect(_on_joy_input)
 	_root.add_child(_joy_region)
 
-	_joy_base = _add_sprite(UI, "JoyStickBg.png", Vector2.ZERO, 10)
-	_joy_thumb = _add_sprite(UI, "JoyStick.png", Vector2.ZERO, 11)
+	_joy_widget = _SumiJoystick.new()
+	_joy_widget.name = "SumiJoystick"
+	_joy_widget.size = _joy_size_px
+	_joy_widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_joy_widget.z_index = 12
+	_root.add_child(_joy_widget)
+
 	_movable["joystick"] = {"node": null, "default": Vector2(68, 56)}
 	_apply_joystick_home()
+	_sync_joystick_visibility()
 
 func _apply_joystick_home() -> void:
-	if _joy_base == null or not is_instance_valid(_joy_base):
+	if _joy_widget == null or not is_instance_valid(_joy_widget):
 		return
-	var base_size := UiAtlas.size(UI, "JoyStickBg.png")
-	if base_size == Vector2.ZERO:
-		base_size = Vector2(80, 80)
-	var thumb_size := UiAtlas.size(UI, "JoyStick.png")
-	if thumb_size == Vector2.ZERO:
-		thumb_size = Vector2(50, 50)
+	_joy_size_px = Vector2(90.0, 90.0) * scale_s
 	var center := _px(_joy_home_center.x, _joy_home_center.y)
-	_joy_base.position = center - base_size * scale_s * 0.5
 	_joy_base_center = center
-	_joy_thumb_home = center - thumb_size * scale_s * 0.5
-	if _joy_thumb != null and is_instance_valid(_joy_thumb):
-		_joy_thumb.position = _joy_thumb_home
+	_joy_widget.size = _joy_size_px
+	_joy_widget.position = center - _joy_size_px * 0.5
+	_joy_widget.queue_redraw()
 	if _joy_region != null and is_instance_valid(_joy_region):
-		var rsize := Vector2(maxf(150.0, base_size.x * 2.0), maxf(150.0, base_size.y * 2.0)) * scale_s
+		var rsize := Vector2(maxf(156.0, 90.0 * 1.9), maxf(156.0, 90.0 * 1.9)) * scale_s
 		_joy_region.position = center - rsize * 0.5
 		_joy_region.size = rsize
+
+func _set_touch_mode(on: bool) -> void:
+	if _touch_mode == on:
+		return
+	_touch_mode = on
+	_sync_joystick_visibility()
+
+func _sync_joystick_visibility() -> void:
+	var show_joy: bool = _touch_mode or _editor_forcing_joy
+	if not show_joy and _joy_active:
+		_joy_release()
+	if _joy_widget != null and is_instance_valid(_joy_widget):
+		_joy_widget.visible = show_joy
+	if _joy_region != null and is_instance_valid(_joy_region):
+		_joy_region.visible = show_joy and not _editor_forcing_joy
+		_joy_region.mouse_filter = Control.MOUSE_FILTER_STOP if (show_joy and not _editor_forcing_joy) else Control.MOUSE_FILTER_IGNORE
 
 # ---------------------------------------------------------------------------
 # Sumi-Manga Top-Left Status Panel (HP + Delayed Damage, Chakra, Ougi, Gear)
@@ -644,8 +764,12 @@ func _refresh_action_icons() -> void:
 		var e: Dictionary = _buttons.get(id, {})
 		if e.is_empty():
 			continue
-		var node: TextureButton = e["node"]
-		node.texture_normal = UiAtlas.texture(UI, _skill_frame(slots[id]))
+		var node: Control = e["node"]
+		var icon_rect: TextureRect = e.get("icon_rect") as TextureRect
+		if icon_rect != null and is_instance_valid(icon_rect):
+			icon_rect.texture = UiAtlas.texture(UI, _skill_frame(slots[id]))
+		elif node is TextureButton:
+			(node as TextureButton).texture_normal = UiAtlas.texture(UI, _skill_frame(slots[id]))
 
 func _add_gear_bg_slot(id: String, x: float, y: float, slot_sz: float) -> void:
 	var btn := TextureButton.new()
@@ -733,52 +857,119 @@ func _skill_frame(idx: int) -> String:
 	return f
 
 func _button(id: String, frame: String, cx: float, cy: float, size: int, bscale: float, freeze: String, number := false) -> void:
-	var b := TextureButton.new()
-	b.name = id
-	b.texture_normal = UiAtlas.texture(UI, frame)
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_SCALE
 	var btn_scale := HudLayout.button_scale()
 	var w := float(size) * bscale * btn_scale
 	var d := _layout_center(id, cx, cy)
-	b.size = Vector2(w, w) * scale_s
-	b.position = _px(d.x, d.y) - Vector2(w, w) * scale_s * 0.5
-	b.pivot_offset = b.size * 0.5
+	var px_sz := Vector2(w, w) * scale_s
+	var is_attack := (id == "attack")
+
+	var b := Button.new()
+	b.name = id
+	b.text = ""
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.size = px_sz
+	b.position = _px(d.x, d.y) - px_sz * 0.5
+	b.pivot_offset = px_sz * 0.5
 	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.z_index = 100
+	var empty_sb := StyleBoxEmpty.new()
+	b.add_theme_stylebox_override("normal", empty_sb)
+	b.add_theme_stylebox_override("hover", empty_sb)
+	b.add_theme_stylebox_override("pressed", empty_sb)
+	b.add_theme_stylebox_override("focus", empty_sb)
+	b.add_theme_stylebox_override("disabled", empty_sb)
 	_root.add_child(b)
 
-	var cd: TextureProgressBar = null
-	if freeze != "":
-		cd = TextureProgressBar.new()
-		var freeze_tex := UiAtlas.texture(UI, freeze)
-		cd.texture_progress = freeze_tex
-		cd.fill_mode = TextureProgressBar.FILL_CLOCKWISE
-		cd.max_value = 100.0
-		cd.value = 0.0
-		cd.nine_patch_stretch = false
-		var tex_size := freeze_tex.get_size() if freeze_tex != null else Vector2(42, 42)
-		tex_size.x = maxf(tex_size.x, 1.0)
-		tex_size.y = maxf(tex_size.y, 1.0)
-		cd.size = tex_size
-		cd.scale = Vector2(b.size.x / tex_size.x, b.size.y / tex_size.y)
-		cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cd.z_index = 101
-		b.add_child(cd)
+	var frame_panel: Panel = null
+	var icon_rect: TextureRect = null
+	if is_attack:
+		var glyph := _AttackGlyph.new()
+		glyph.name = "AttackGlyph"
+		glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(glyph)
+	else:
+		frame_panel = Panel.new()
+		frame_panel.name = "Frame"
+		frame_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+		frame_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame_panel.add_theme_stylebox_override("panel", _Theme.make_box(
+			_Theme.INK, _Theme.PAPER, maxi(1, int(2.0 * ui_s)), _Theme.INK, Vector2(2.5, 2.5) * ui_s))
+		b.add_child(frame_panel)
 
-	var entry := {"node": b, "cd": cd, "timer": 0.0, "max": 0.0}
+		var clip := Control.new()
+		clip.name = "IconClip"
+		clip.set_anchors_preset(Control.PRESET_FULL_RECT)
+		clip.offset_left = 3.0 * ui_s
+		clip.offset_top = 3.0 * ui_s
+		clip.offset_right = -3.0 * ui_s
+		clip.offset_bottom = -3.0 * ui_s
+		clip.clip_contents = true
+		clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(clip)
+
+		icon_rect = TextureRect.new()
+		icon_rect.name = "Icon"
+		icon_rect.texture = UiAtlas.texture(UI, frame)
+		icon_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip.add_child(icon_rect)
+
+	var cd_sweep: ColorRect = null
+	var low_ckr_tint: ColorRect = null
+	if freeze != "":
+		cd_sweep = ColorRect.new()
+		cd_sweep.name = "CdSweep"
+		cd_sweep.color = Color(0.06, 0.07, 0.09, 0.78)
+		cd_sweep.position = Vector2(3.0 * ui_s, 3.0 * ui_s)
+		cd_sweep.size = Vector2(maxf(2.0, px_sz.x - 6.0 * ui_s), 0.0)
+		cd_sweep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_sweep.z_index = 101
+		b.add_child(cd_sweep)
+
+	if id in ["skill1", "skill2", "skill3"]:
+		low_ckr_tint = ColorRect.new()
+		low_ckr_tint.name = "LowChakraTint"
+		low_ckr_tint.color = Color(CHAKRA_BLUE.r, CHAKRA_BLUE.g, CHAKRA_BLUE.b, 0.40)
+		low_ckr_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+		low_ckr_tint.offset_left = 3.0 * ui_s
+		low_ckr_tint.offset_top = 3.0 * ui_s
+		low_ckr_tint.offset_right = -3.0 * ui_s
+		low_ckr_tint.offset_bottom = -3.0 * ui_s
+		low_ckr_tint.visible = false
+		low_ckr_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		low_ckr_tint.z_index = 101
+		b.add_child(low_ckr_tint)
+
+	var entry := {
+		"node": b,
+		"frame": frame_panel,
+		"icon_rect": icon_rect,
+		"cd_sweep": cd_sweep,
+		"low_ckr_tint": low_ckr_tint,
+		"cd": null,
+		"timer": 0.0,
+		"max": 0.0,
+		"inner_h": maxf(2.0, px_sz.y - 6.0 * ui_s),
+		"inner_w": maxf(2.0, px_sz.x - 6.0 * ui_s),
+	}
 	if number:
 		var lbl := Label.new()
 		lbl.text = ""
-		lbl.add_theme_font_size_override("font_size", maxi(8, int(11.0 * scale_s * btn_scale)))
-		lbl.add_theme_color_override("font_color", Color.WHITE)
-		lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-		lbl.add_theme_constant_override("outline_size", maxi(1, int(2.0 * scale_s)))
+		lbl.add_theme_font_size_override("font_size", maxi(9, int(12.0 * scale_s * btn_scale)))
+		lbl.add_theme_color_override("font_color", _Theme.PAPER)
+		lbl.add_theme_color_override("font_outline_color", _Theme.INK)
+		lbl.add_theme_constant_override("outline_size", maxi(2, int(3.0 * scale_s)))
 		lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.z_index = 102
+		lbl.z_index = 103
 		b.add_child(lbl)
 		entry["label"] = lbl
 
@@ -811,7 +1002,7 @@ func _button(id: String, frame: String, cx: float, cy: float, size: int, bscale:
 
 	_buttons[id] = entry
 	_movable[id] = {"node": b, "default": Vector2(cx, cy)}
-	if id == "attack":
+	if is_attack:
 		b.button_down.connect(_on_attack_down)
 		b.button_up.connect(_on_attack_up)
 	else:
@@ -874,18 +1065,25 @@ func _add_lock_label(id: String, text: String) -> Label:
 	e.node.add_child(lbl)
 	return lbl
 
-func _build_minimap() -> void:
-	_pause_btn = TextureButton.new()
-	_pause_btn.name = "Minimap"
-	_pause_btn.texture_normal = UiAtlas.texture(MAP, "minimap_bg.png")
-	_pause_btn.ignore_texture_size = true
-	_pause_btn.stretch_mode = TextureButton.STRETCH_SCALE
-	_pause_btn.size = Vector2(121, 65) * scale_s
-	_pause_btn.position = _tl(design_w - 121, 320 - 65, 121, 65)
-	_pause_btn.z_index = 100
-	_root.add_child(_pause_btn)
-	_pause_btn.pressed.connect(_on_pause_pressed)
-	_minimap.attach(_root, design_w, scale_s)
+func _build_minimap() -> Rect2:
+	var vp := get_viewport().get_visible_rect().size
+	var mm_rect: Rect2 = _minimap.attach(_root, vp, ui_s)
+	var hit := Button.new()
+	hit.name = "MinimapHit"
+	hit.flat = true
+	hit.focus_mode = Control.FOCUS_NONE
+	hit.position = mm_rect.position
+	hit.size = mm_rect.size
+	hit.z_index = 121
+	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var esb := StyleBoxEmpty.new()
+	hit.add_theme_stylebox_override("normal", esb)
+	hit.add_theme_stylebox_override("hover", esb)
+	hit.add_theme_stylebox_override("pressed", esb)
+	hit.add_theme_stylebox_override("focus", esb)
+	hit.pressed.connect(_on_pause_pressed)
+	_root.add_child(hit)
+	return mm_rect
 
 func _is_training_match() -> bool:
 	var cfg := get_node_or_null("/root/GameConfig")
@@ -907,8 +1105,8 @@ func track_minimap(unit: BattleCharacter, kind: String) -> void:
 func mark_tower_destroyed(tower: BattleCharacter) -> void:
 	_minimap.mark_tower_destroyed(tower)
 
-func report_kill(slayer_name: String, dead_name: String, kill_num: int, is_tower: bool) -> void:
-	_kill_feed.report(slayer_name, dead_name, kill_num, is_tower)
+func report_kill(slayer_name: String, dead_name: String, kill_num: int, is_tower: bool, slayer_team: int = -1) -> void:
+	_kill_feed.report(slayer_name, dead_name, kill_num, is_tower, slayer_team)
 
 func register_player_hit() -> void:
 	if _combo != null:
@@ -932,7 +1130,7 @@ func flash_no_chakra() -> void:
 func _build_pause() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	_pause_label = Label.new()
-	_pause_label.text = "PAUSED"
+	_pause_label.text = Strings.t("hud.paused", "PAUSED")
 	_pause_label.add_theme_font_size_override("font_size", int(28 * scale_s))
 	_pause_label.add_theme_color_override("font_color", Color.WHITE)
 	_pause_label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -951,12 +1149,17 @@ func _build_pause() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		_set_keycaps_visible(true)
+		_set_touch_mode(false)
 	elif event is InputEventMouseButton and event.device != -1:
 		_set_keycaps_visible(true)
+		_set_touch_mode(false)
 	elif event is InputEventScreenTouch and (OS.has_feature("mobile") or event.device >= 0):
 		_set_keycaps_visible(false)
+		_set_touch_mode(true)
 
 func _on_joy_input(event: InputEvent) -> void:
+	if not _touch_mode or _editor_forcing_joy:
+		return
 	var origin := _joy_region.position
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -979,8 +1182,11 @@ func _on_joy_input(event: InputEvent) -> void:
 func _joy_begin() -> void:
 	_joy_active = true
 	_joy_base_center = _px(_joy_home_center.x, _joy_home_center.y)
-	if _joy_thumb != null and is_instance_valid(_joy_thumb):
-		_joy_thumb.position = _joy_thumb_home
+	if _joy_widget != null and is_instance_valid(_joy_widget):
+		_joy_widget.active = true
+		_joy_widget.knob_offset = Vector2.ZERO
+		_joy_widget.dir_vec = Vector2.ZERO
+		_joy_widget.queue_redraw()
 
 func _joystick_dir(local: Vector2) -> void:
 	var sp := local - _joy_base_center
@@ -988,7 +1194,10 @@ func _joystick_dir(local: Vector2) -> void:
 	var dir := Vector2.ZERO
 	if dist > 0.01:
 		dir = _quantize(sp.angle())
-	_joy_thumb.position = _joy_thumb_home + dir * minf(dist, 26.5 * scale_s)
+	if _joy_widget != null and is_instance_valid(_joy_widget):
+		_joy_widget.knob_offset = dir * minf(dist, 26.0 * scale_s)
+		_joy_widget.dir_vec = dir
+		_joy_widget.queue_redraw()
 	if player != null:
 		player.virtual_dir = dir
 
@@ -1012,7 +1221,11 @@ func _quantize(ang: float) -> Vector2:
 
 func _joy_release() -> void:
 	_joy_active = false
-	_joy_thumb.position = _joy_thumb_home
+	if _joy_widget != null and is_instance_valid(_joy_widget):
+		_joy_widget.active = false
+		_joy_widget.knob_offset = Vector2.ZERO
+		_joy_widget.dir_vec = Vector2.ZERO
+		_joy_widget.queue_redraw()
 	if player != null:
 		player.virtual_dir = Vector2.ZERO
 
@@ -1044,6 +1257,11 @@ func _on_button_pressed(id: String) -> void:
 			player.use_gear(3)
 
 func _on_attack_down() -> void:
+	var e: Dictionary = _buttons.get("attack", {})
+	var btn: Control = e.get("node") as Control
+	if btn != null and is_instance_valid(btn):
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(0.90, 0.90), 0.05)
 	if not is_instance_valid(player) or player.is_dead or _is_all_locked():
 		return
 	if player.is_controlled and not player._mc_player_body:
@@ -1051,6 +1269,11 @@ func _on_attack_down() -> void:
 	player.press_attack()
 
 func _on_attack_up() -> void:
+	var e: Dictionary = _buttons.get("attack", {})
+	var btn: Control = e.get("node") as Control
+	if btn != null and is_instance_valid(btn):
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.08).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	if not is_instance_valid(player):
 		return
 	player.release_attack()
@@ -1083,6 +1306,11 @@ func open_layout_editor() -> LayoutEditor:
 		_layout_editor = LayoutEditor.new()
 		_layout_editor.name = "LayoutEditor"
 		add_child(_layout_editor)
+		_layout_editor.closed.connect(func(_saved: bool) -> void:
+			_editor_forcing_joy = false
+			_sync_joystick_visibility())
+	_editor_forcing_joy = true
+	_sync_joystick_visibility()
 	_layout_editor.open(self)
 	return _layout_editor
 
@@ -1107,8 +1335,7 @@ func layout_center_px(id: String) -> Vector2:
 
 func layout_size_px(id: String) -> Vector2:
 	if id == "joystick":
-		var s := UiAtlas.size(UI, "JoyStickBg.png")
-		return (s if s != Vector2.ZERO else Vector2(80, 80)) * scale_s
+		return _joy_size_px
 	var node = _movable.get(id, {}).get("node")
 	if node == null or not is_instance_valid(node):
 		return Vector2(44, 44) * scale_s
@@ -1173,9 +1400,7 @@ func _update_gear_buttons() -> void:
 		var owned: bool = gear_type in player.gear_array
 		e.node.visible = owned
 		var remaining := float(player._gear_cd.get(gear_type, 0.0))
-		if e.cd != null:
-			e.cd.visible = owned
-			e.cd.value = clampf(remaining / 15.0, 0.0, 1.0) * 100.0
+		_set_freeze(e, clampf(remaining / 15.0, 0.0, 1.0) * 100.0 if owned else 0.0)
 		_set_cd_label(e, remaining if owned else 0.0)
 
 func _is_all_locked() -> bool:
@@ -1229,6 +1454,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
+	_breath_t += delta
 	if not is_instance_valid(player):
 		player = BattleContext.player()
 		if player == null:
@@ -1345,7 +1571,7 @@ func _sync_status_labels(delta: float) -> void:
 			_ougi_bar_fill.size.x = maxf(0.0, _ougi_bar_max_w * ougi_ratio)
 			_ougi_bar_fill.color = _Theme.VERMILION if ougi_ready else _Theme.OCHRE
 		if is_instance_valid(_ougi_ready_lbl):
-			_ougi_ready_lbl.text = "OUGI READY" if ougi_ready else "OUGI %d%%" % int(round(ougi_ratio * 100.0))
+			_ougi_ready_lbl.text = Strings.t("hud.ougi_ready", "OUGI READY") if ougi_ready else Strings.t("hud.ougi_pct_fmt", "OUGI %d%%", [int(round(ougi_ratio * 100.0))])
 
 	# K / D & Scores & Timer
 	if player.kill_num != _last_kill:
@@ -1374,12 +1600,19 @@ func _sync_status_labels(delta: float) -> void:
 
 func _sync_button(id: String, remaining: float, maxv: float, _ready_flag: bool, has_chakra: bool = true) -> void:
 	var e: Dictionary = _buttons.get(id, {})
-	if e.is_empty() or e.cd == null:
+	if e.is_empty():
 		return
-	var btn_node: Control = e.get("node") as Control
 	var low_ckr: bool = (not has_chakra) and remaining <= 0.05
-	if btn_node != null:
-		btn_node.modulate = Color(0.45, 0.65, 0.92, 0.78) if low_ckr else Color.WHITE
+	var tint_rect: ColorRect = e.get("low_ckr_tint") as ColorRect
+	if tint_rect != null and is_instance_valid(tint_rect):
+		tint_rect.visible = low_ckr
+	var frame_panel: Panel = e.get("frame") as Panel
+	if frame_panel != null and is_instance_valid(frame_panel):
+		var b_state: int = 1 if low_ckr else (0 if remaining <= 0.05 else 2)
+		if int(e.get("b_state", -1)) != b_state:
+			e["b_state"] = b_state
+			var bcol: Color = CHAKRA_BLUE if b_state == 1 else (_Theme.PAPER if b_state == 0 else _Theme.CHARCOAL)
+			frame_panel.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, bcol, maxi(1, int(2.0 * ui_s)), _Theme.INK, Vector2(2.5, 2.5) * ui_s))
 	if _cost_badges.has(id):
 		var cb: Dictionary = _cost_badges[id]
 		var box: ColorRect = cb["box"]
@@ -1390,10 +1623,10 @@ func _sync_button(id: String, remaining: float, maxv: float, _ready_flag: bool, 
 			lbl.text = c_str
 		box.color = _Theme.VERMILION if low_ckr else CHAKRA_BLUE
 	if maxv <= 0.0:
-		e.cd.value = 0.0
+		_set_freeze(e, 0.0)
 		_set_cd_label(e, 0.0)
 		return
-	e.cd.value = clampf(remaining / maxv, 0.0, 1.0) * 100.0
+	_set_freeze(e, clampf(remaining / maxv, 0.0, 1.0) * 100.0)
 	_set_cd_label(e, remaining)
 
 func _set_cd_label(e: Dictionary, remaining_seconds: float) -> void:
@@ -1432,13 +1665,36 @@ func _sync_ougi(id: String, chakra: int, is_ougi2: bool, auto: bool, no_cd: bool
 		g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_ougi_gauge[id] = g
 	var threshold := 25000 if is_ougi2 else 15000
-	g.set_state(chakra, no_cd or chakra >= threshold, locked or player.ougi_locked)
+	var is_ready: bool = no_cd or chakra >= threshold
+	g.set_state(chakra, is_ready, locked or player.ougi_locked)
+	var fp: Panel = e.get("frame") as Panel
+	if fp != null and is_instance_valid(fp):
+		var ready_col: Color = _Theme.VERMILION if is_ougi2 else _Theme.OCHRE
+		var is_lit: bool = is_ready and not (locked or player.ougi_locked)
+		var lit_state: int = 1 if is_lit else 0
+		var sb: StyleBoxFlat = e.get("ougi_sb") as StyleBoxFlat
+		if sb == null or int(e.get("ougi_lit", -1)) != lit_state:
+			e["ougi_lit"] = lit_state
+			sb = _Theme.make_box(_Theme.INK, ready_col if is_lit else _Theme.CHARCOAL,
+				maxi(2, int(3.0 * ui_s)) if is_lit else maxi(1, int(2.0 * ui_s)),
+				ready_col if is_lit else _Theme.INK, Vector2(2.5, 2.5) * ui_s)
+			e["ougi_sb"] = sb
+			fp.add_theme_stylebox_override("panel", sb)
+		if is_lit:
+			var pulse: float = 0.72 + 0.28 * sin(_breath_t * 5.0)
+			sb.border_color = Color(ready_col.r, ready_col.g, ready_col.b, pulse)
 
 func _set_freeze(e: Dictionary, value: float) -> void:
-	var cd: TextureProgressBar = e.get("cd")
-	if cd == null:
+	var sweep: ColorRect = e.get("cd_sweep") as ColorRect
+	if sweep == null or not is_instance_valid(sweep):
 		return
-	cd.value = value
+	var ratio: float = clampf(value / 100.0, 0.0, 1.0)
+	var ih: float = float(e.get("inner_h", 36.0))
+	var iw: float = float(e.get("inner_w", 36.0))
+	var h: float = ih * ratio
+	sweep.visible = ratio > 0.005
+	sweep.position = Vector2(3.0 * ui_s, 3.0 * ui_s + (ih - h))
+	sweep.size = Vector2(iw, h)
 
 func _drop_gauge(id: String) -> void:
 	var g: OugiGauge = _ougi_gauge.get(id)

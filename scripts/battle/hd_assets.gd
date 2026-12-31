@@ -48,7 +48,7 @@ static func texture_scale(tex: Texture2D) -> float:
 			return path_scale(at.atlas.resource_path)
 	return path_scale(tex.resource_path)
 
-static func desired_filter(gm: Node = null, allow_mipmaps: bool = true) -> int:
+static func desired_filter(gm: Node = null, allow_mipmaps: bool = true) -> CanvasItem.TextureFilter:
 	var preset: String = "hd"
 	if gm != null and is_instance_valid(gm):
 		preset = str(gm.get("preset"))

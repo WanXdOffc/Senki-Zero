@@ -159,7 +159,7 @@ func _build_standalone_hud_ghosts(vp: Vector2) -> void:
 	_root.add_child(status_ghost)
 
 	var st_lbl := Label.new()
-	st_lbl.text = "HP / CKR STATUS AREA"
+	st_lbl.text = Strings.t("editor.ghost_status", "HP / CKR STATUS AREA")
 	st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	st_lbl.size = status_ghost.size
@@ -175,7 +175,7 @@ func _build_standalone_hud_ghosts(vp: Vector2) -> void:
 	_root.add_child(mini_ghost)
 
 	var mm_lbl := Label.new()
-	mm_lbl.text = "MINIMAP / PAUSE"
+	mm_lbl.text = Strings.t("editor.ghost_minimap", "MINIMAP / PAUSE")
 	mm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mm_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mm_lbl.size = mini_ghost.size
@@ -199,7 +199,7 @@ func _build_toolbar(vp: Vector2) -> void:
 	bar.add_child(line)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "LAYOUT EDITOR"
+	title_lbl.text = Strings.t("editor.title", "LAYOUT EDITOR")
 	title_lbl.position = Vector2(20.0, 6.0)
 	title_lbl.size = Vector2(260.0, 30.0)
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -207,7 +207,7 @@ func _build_toolbar(vp: Vector2) -> void:
 	bar.add_child(title_lbl)
 
 	var hint_lbl := Label.new()
-	hint_lbl.text = "DRAG CONTROLS TO REPOSITION"
+	hint_lbl.text = Strings.t("editor.hint_sub", "DRAG CONTROLS TO REPOSITION")
 	hint_lbl.position = Vector2(22.0, 36.0)
 	hint_lbl.size = Vector2(280.0, 18.0)
 	hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -217,7 +217,7 @@ func _build_toolbar(vp: Vector2) -> void:
 	# Center Scale Slider
 	var scale_x: float = clampf(vp.x * 0.28, 300.0, 420.0)
 	var sc_title := Label.new()
-	sc_title.text = "SCALE"
+	sc_title.text = Strings.t("editor.scale", "SCALE")
 	sc_title.position = Vector2(scale_x, 18.0)
 	sc_title.size = Vector2(58.0, 24.0)
 	sc_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -246,17 +246,17 @@ func _build_toolbar(vp: Vector2) -> void:
 	bar.add_child(_scale_lbl)
 
 	# Right Toolbar Action Buttons
-	var save_btn := _toolbar_btn("SAVE & EXIT", Vector2(154.0, 40.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK)
+	var save_btn := _toolbar_btn(Strings.t("editor.save", "SAVE & EXIT"), Vector2(154.0, 40.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK)
 	save_btn.position = Vector2(vp.x - 168.0, 10.0)
 	save_btn.pressed.connect(_on_save)
 	bar.add_child(save_btn)
 
-	var cancel_btn := _toolbar_btn("CANCEL", Vector2(114.0, 40.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.PAPER, _Theme.INK)
+	var cancel_btn := _toolbar_btn(Strings.t("editor.cancel", "CANCEL"), Vector2(114.0, 40.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.PAPER, _Theme.INK)
 	cancel_btn.position = Vector2(vp.x - 294.0, 10.0)
 	cancel_btn.pressed.connect(_on_cancel)
 	bar.add_child(cancel_btn)
 
-	var reset_btn := _toolbar_btn("RESET DEFAULT", Vector2(154.0, 40.0), _Theme.OCHRE, _Theme.INK, _Theme.PAPER, _Theme.INK)
+	var reset_btn := _toolbar_btn(Strings.t("editor.reset", "RESET DEFAULT"), Vector2(154.0, 40.0), _Theme.OCHRE, _Theme.INK, _Theme.PAPER, _Theme.INK)
 	reset_btn.position = Vector2(vp.x - 460.0, 10.0)
 	reset_btn.pressed.connect(_on_reset)
 	bar.add_child(reset_btn)
@@ -266,6 +266,8 @@ func _toolbar_btn(text: String, sz: Vector2, bg: Color, fg: Color, hover_bg: Col
 	btn.text = text
 	btn.size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", 12)

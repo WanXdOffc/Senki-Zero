@@ -1,6 +1,8 @@
 class_name HudLayout
 extends RefCounted
 
+const _StringsDict := preload("res://scripts/data/strings_dict.gd")
+
 const DESIGN_H := 320.0
 const SETTING_KEY := "hud_layout"
 const SCALE_KEY := "hud_button_scale"
@@ -58,10 +60,10 @@ static func order() -> Array:
 	]
 
 static func label(id: String) -> String:
-	return str(LABELS.get(id, id.to_upper()))
+	return _StringsDict.tr_static("hud.slot." + id, str(LABELS.get(id, id.to_upper())))
 
 static func short_label(id: String) -> String:
-	return str(SHORT_LABELS.get(id, label(id)))
+	return _StringsDict.tr_static("hud.short." + id, str(SHORT_LABELS.get(id, label(id))))
 
 static func mockup_frame(id: String) -> String:
 	return str(MOCKUP_FRAMES.get(id, "n_attack.png"))

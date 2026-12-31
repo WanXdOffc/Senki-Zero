@@ -65,7 +65,16 @@ func _ready() -> void:
 	_root.name = "GearShopRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
 	get_viewport().size_changed.connect(_on_resized)
+
+func _on_language_changed(_lang: String) -> void:
+	if visible:
+		_rebuild()
+		_refresh()
 
 func open(for_player: BattleCharacter) -> void:
 	player = for_player
@@ -140,7 +149,7 @@ func _rebuild() -> void:
 	header.add_child(h_line)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "GEAR SHOP"
+	title_lbl.text = Strings.t("gear.header", "GEAR SHOP")
 	title_lbl.position = Vector2(22.0, 10.0)
 	title_lbl.size = Vector2(260.0, 42.0)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -149,7 +158,7 @@ func _rebuild() -> void:
 	header.add_child(title_lbl)
 
 	# Coins & Slots Badges
-	var coin_badge := _Theme.make_badge("0 COINS", _Theme.OCHRE, _Theme.INK, _Theme.INK, 14, Vector2(3.0, 3.0))
+	var coin_badge := _Theme.make_badge(Strings.t("common.coins_fmt", "%d COINS", [0]), _Theme.OCHRE, _Theme.INK, _Theme.INK, 14, Vector2(3.0, 3.0))
 	coin_badge.position = Vector2(header.size.x - 418.0, 14.0)
 	coin_badge.custom_minimum_size = Vector2(150.0, 34.0)
 	coin_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -158,7 +167,7 @@ func _rebuild() -> void:
 	if cb_txt is Label:
 		_coin_lbl = cb_txt as Label
 
-	var slot_badge := _Theme.make_badge("SLOTS 0/3", _Theme.CHARCOAL, _Theme.PAPER, _Theme.VERMILION, 13, Vector2(3.0, 3.0))
+	var slot_badge := _Theme.make_badge(Strings.t("gear.slots_fmt", "SLOTS %d/3", [0]), _Theme.CHARCOAL, _Theme.PAPER, _Theme.VERMILION, 13, Vector2(3.0, 3.0))
 	slot_badge.position = Vector2(header.size.x - 254.0, 14.0)
 	slot_badge.custom_minimum_size = Vector2(124.0, 34.0)
 	slot_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,7 +176,7 @@ func _rebuild() -> void:
 	if sb_txt is Label:
 		_slots_lbl = sb_txt as Label
 
-	var close_btn := _make_comic_button("✕  CLOSE", Vector2(110.0, 38.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 13)
+	var close_btn := _make_comic_button("✕  " + Strings.t("common.close", "CLOSE"), Vector2(110.0, 38.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 13)
 	close_btn.position = Vector2(header.size.x - 122.0, 12.0)
 	close_btn.pressed.connect(_on_close)
 	header.add_child(close_btn)
@@ -235,7 +244,7 @@ func _build_grid(parent: Control, area: Rect2) -> void:
 		icon_bg.add_child(icon)
 
 		var name_lbl := Label.new()
-		name_lbl.text = str(info["name"]).to_upper()
+		name_lbl.text = Strings.t("gear.%d.name" % i, str(info["name"])).to_upper()
 		name_lbl.position = Vector2(76.0, 10.0)
 		name_lbl.size = Vector2(card_w - 86.0, 34.0)
 		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -244,7 +253,7 @@ func _build_grid(parent: Control, area: Rect2) -> void:
 		card.add_child(name_lbl)
 
 		var price_lbl := Label.new()
-		price_lbl.text = "%d COINS" % cost
+		price_lbl.text = Strings.t("common.coins_fmt", "%d COINS", [cost])
 		price_lbl.position = Vector2(76.0, 52.0)
 		price_lbl.size = Vector2(104.0, 20.0)
 		price_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -259,7 +268,7 @@ func _build_grid(parent: Control, area: Rect2) -> void:
 			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(tag)
 			var t_lbl := Label.new()
-			t_lbl.text = "CHAKRA"
+			t_lbl.text = Strings.t("gear.chakra_tag", "CHAKRA")
 			t_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			t_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			t_lbl.size = tag.size
@@ -275,7 +284,7 @@ func _build_grid(parent: Control, area: Rect2) -> void:
 		card.add_child(owned_ov)
 
 		var owned_lbl := Label.new()
-		owned_lbl.text = "OWNED"
+		owned_lbl.text = Strings.t("gear.owned", "OWNED")
 		owned_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		owned_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		owned_lbl.size = owned_ov.size
@@ -308,10 +317,10 @@ func _build_detail_pane(parent: Control, area: Rect2) -> void:
 	_detail_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	detail_panel.add_child(_detail_content)
 
-	_buy_btn = _make_comic_button("BUY ITEM  ▸", Vector2(detail_panel.size.x - 32.0, 56.0),
+	_buy_btn = _make_comic_button(Strings.t("gear.buy", "BUY ITEM  ▸"), Vector2(detail_panel.size.x - 32.0, 56.0),
 		_Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 20)
 	_buy_btn.position = Vector2(16.0, detail_h - 72.0)
-	_buy_btn.add_theme_font_override("font", _Theme.display_font())
+	_buy_btn.add_theme_font_override("font", _Theme.get_display_font())
 	_buy_btn.pressed.connect(_on_buy)
 	detail_panel.add_child(_buy_btn)
 
@@ -324,7 +333,7 @@ func _build_detail_pane(parent: Control, area: Rect2) -> void:
 	parent.add_child(inv_panel)
 
 	var inv_lbl := Label.new()
-	inv_lbl.text = "EQUIPPED GEAR  (MAX 3)"
+	inv_lbl.text = Strings.t("gear.equipped", "EQUIPPED GEAR  (MAX 3)")
 	inv_lbl.position = Vector2(12.0, 6.0)
 	inv_lbl.size = Vector2(area.size.x - 24.0, 18.0)
 	inv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -341,9 +350,9 @@ func _refresh() -> void:
 	if player == null:
 		return
 	if is_instance_valid(_coin_lbl):
-		_coin_lbl.text = "%d COINS" % player.coin
+		_coin_lbl.text = Strings.t("common.coins_fmt", "%d COINS", [player.coin])
 	if is_instance_valid(_slots_lbl):
-		_slots_lbl.text = "SLOTS %d/3" % player.gear_array.size()
+		_slots_lbl.text = Strings.t("gear.slots_fmt", "SLOTS %d/3", [player.gear_array.size()])
 
 	for i in _grid_refs:
 		var ref: Dictionary = _grid_refs[i]
@@ -398,7 +407,7 @@ func _refresh_detail() -> void:
 	icon_box.add_child(icon)
 
 	var name_lbl := Label.new()
-	name_lbl.text = str(info["name"]).to_upper()
+	name_lbl.text = Strings.t("gear.%d.name" % _current, str(info["name"])).to_upper()
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_lbl.position = Vector2(102.0, 4.0)
 	name_lbl.size = Vector2(sz.x - 102.0, 48.0)
@@ -406,14 +415,14 @@ func _refresh_detail() -> void:
 	_Theme.style_label(name_lbl, 20, _Theme.PAPER, true, 0, _Theme.INK)
 	_detail_content.add_child(name_lbl)
 
-	var price_badge := _Theme.make_badge("%d COINS" % cost, _Theme.OCHRE, _Theme.INK, _Theme.INK, 12, Vector2(3.0, 3.0))
+	var price_badge := _Theme.make_badge(Strings.t("common.coins_fmt", "%d COINS", [cost]), _Theme.OCHRE, _Theme.INK, _Theme.INK, 12, Vector2(3.0, 3.0))
 	price_badge.position = Vector2(102.0, 56.0)
 	price_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail_content.add_child(price_badge)
 
 	if is_chakra:
 		var ck_lbl := Label.new()
-		ck_lbl.text = "+40 MAX CHAKRA  •  +4.5/S REGEN"
+		ck_lbl.text = Strings.t("gear.chakra_bonus", "+40 MAX CHAKRA  •  +4.5/S REGEN")
 		ck_lbl.position = Vector2(0.0, 102.0)
 		ck_lbl.size = Vector2(sz.x, 22.0)
 		ck_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -422,7 +431,7 @@ func _refresh_detail() -> void:
 
 	var desc_y: float = 128.0 if is_chakra else 108.0
 	var desc_lbl := Label.new()
-	desc_lbl.text = str(info["desc"])
+	desc_lbl.text = Strings.t("gear.%d.desc" % _current, str(info["desc"]))
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.position = Vector2(0.0, desc_y)
 	desc_lbl.size = Vector2(sz.x, maxf(64.0, sz.y - desc_y))
@@ -436,16 +445,16 @@ func _refresh_detail() -> void:
 		var afford: bool = player.coin >= cost
 		if owned:
 			_buy_btn.disabled = true
-			_buy_btn.text = "ALREADY OWNED"
+			_buy_btn.text = Strings.t("gear.already_owned", "ALREADY OWNED")
 		elif full:
 			_buy_btn.disabled = true
-			_buy_btn.text = "SLOTS FULL (3/3)"
+			_buy_btn.text = Strings.t("gear.max_slots", "SLOTS FULL (3/3)")
 		elif not afford:
 			_buy_btn.disabled = true
-			_buy_btn.text = "NEED %d COINS" % cost
+			_buy_btn.text = Strings.t("gear.need_fmt", "NEED %d COINS", [cost])
 		else:
 			_buy_btn.disabled = false
-			_buy_btn.text = "BUY ITEM  ▸  (%d)" % cost
+			_buy_btn.text = Strings.t("gear.buy_fmt", "BUY ITEM  ▸  (%d)", [cost])
 
 func _rebuild_owned() -> void:
 	if not is_instance_valid(_owned_row) or player == null:
@@ -478,7 +487,7 @@ func _rebuild_owned() -> void:
 			box.add_child(icon)
 
 			var gl := Label.new()
-			gl.text = str(GameData.GEAR_INFO[g_id]["name"])
+			gl.text = Strings.t("gear.%d.name" % g_id, str(GameData.GEAR_INFO[g_id]["name"]))
 			gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			gl.position = Vector2(54.0, 8.0)
 			gl.size = Vector2(slot_w - 60.0, 46.0)
@@ -493,7 +502,7 @@ func _rebuild_owned() -> void:
 					_on_select(g_id))
 		else:
 			var el := Label.new()
-			el.text = "EMPTY"
+			el.text = Strings.t("gear.empty", "EMPTY")
 			el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			el.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			el.size = box.size
@@ -548,6 +557,8 @@ func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
 	btn.size = sz
 	btn.custom_minimum_size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", font_px)

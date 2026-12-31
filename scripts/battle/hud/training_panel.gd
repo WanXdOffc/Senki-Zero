@@ -5,19 +5,20 @@ const DESIGN_H := 320.0
 const TRAIN_COG_PATH := "res://assets/ui/cogwheel.png"
 const TRAIN_GOLD := Color("#ffd76a")
 const TRAIN_CONTROLS := [
-	{"key": "no_cd", "label": "NO CD", "toggle": true, "col": 0, "row": 0, "span": 1},
-	{"key": "speed", "label": "SPEED", "toggle": true, "col": 1, "row": 0, "span": 1},
-	{"key": "inf_chakra", "label": "INF CHAKRA", "toggle": true, "col": 0, "row": 1, "span": 1},
-	{"key": "full_ckr", "label": "FULL CKR", "toggle": false, "col": 1, "row": 1, "span": 1},
-	{"key": "max_lv", "label": "MAX LV", "toggle": false, "col": 0, "row": 2, "span": 1},
-	{"key": "add_coin", "label": "+3000 COIN", "toggle": false, "col": 1, "row": 2, "span": 1},
-	{"key": "heal_reset", "label": "HEAL / RESET", "toggle": false, "col": 0, "row": 3, "span": 1},
-	{"key": "dummy_attack", "label": "DUMMY", "toggle": true, "col": 1, "row": 3, "span": 1},
+	{"key": "no_cd", "label_key": "training.no_cd", "label": "NO CD", "toggle": true, "col": 0, "row": 0, "span": 1},
+	{"key": "speed", "label_key": "training.speed", "label": "SPEED", "toggle": true, "col": 1, "row": 0, "span": 1},
+	{"key": "inf_chakra", "label_key": "training.inf_ckr", "label": "INF CHAKRA", "toggle": true, "col": 0, "row": 1, "span": 1},
+	{"key": "full_ckr", "label_key": "training.full_ckr", "label": "FULL CKR", "toggle": false, "col": 1, "row": 1, "span": 1},
+	{"key": "max_lv", "label_key": "training.max_lv", "label": "MAX LV", "toggle": false, "col": 0, "row": 2, "span": 1},
+	{"key": "add_coin", "label_key": "training.add_coin", "label": "+3000 COIN", "toggle": false, "col": 1, "row": 2, "span": 1},
+	{"key": "heal_reset", "label_key": "training.heal", "label": "HEAL / RESET", "toggle": false, "col": 0, "row": 3, "span": 1},
+	{"key": "dummy_attack", "label_key": "training.dummy", "label": "DUMMY", "toggle": true, "col": 1, "row": 3, "span": 1},
 ]
 
 var _root: Control = null
 var _btn: TextureButton = null
 var _panel: Panel = null
+var _title_lbl: Label = null
 var _rows: Dictionary = {}
 var _panel_open: bool = false
 
@@ -25,6 +26,7 @@ func clear_ui() -> void:
 	_root = null
 	_btn = null
 	_panel = null
+	_title_lbl = null
 	_rows.clear()
 
 func build(root: Control, design_w: float, scale_s: float) -> void:
@@ -65,7 +67,8 @@ func build(root: Control, design_w: float, scale_s: float) -> void:
 	_root.add_child(_panel)
 
 	var title := Label.new()
-	title.text = "TRAINING"
+	title.text = Strings.t("training.title", "TRAINING")
+	_title_lbl = title
 	title.add_theme_font_size_override("font_size", maxi(9, int(11.0 * scale_s)))
 	title.add_theme_color_override("font_color", TRAIN_GOLD)
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -86,7 +89,8 @@ func build(root: Control, design_w: float, scale_s: float) -> void:
 
 	for spec in TRAIN_CONTROLS:
 		var key: String = str(spec["key"])
-		var label: String = str(spec["label"])
+		var label_key: String = str(spec["label_key"])
+		var label: String = Strings.t(label_key, str(spec["label"]))
 		var col: int = int(spec["col"])
 		var row: int = int(spec["row"])
 		var span: int = int(spec["span"])
@@ -98,8 +102,11 @@ func build(root: Control, design_w: float, scale_s: float) -> void:
 		btn.name = "Train_" + key
 		btn.text = label
 		btn.focus_mode = Control.FOCUS_NONE
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		btn.size = Vector2(bw, row_h) * scale_s
 		btn.position = Vector2(bx, by) * scale_s
+		btn.add_theme_font_override("font", preload("res://scripts/ui/manga_theme.gd").get_body_font("", true))
 		btn.add_theme_font_size_override("font_size", maxi(8, int(9.0 * scale_s)))
 		btn.add_theme_color_override("font_color", Color.WHITE)
 		btn.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -114,7 +121,7 @@ func build(root: Control, design_w: float, scale_s: float) -> void:
 			btn.add_theme_stylebox_override(state, st)
 		btn.pressed.connect(_on_action.bind(key))
 		_panel.add_child(btn)
-		_rows[key] = {"button": btn, "label": label, "toggle": bool(spec["toggle"])}
+		_rows[key] = {"button": btn, "label_key": label_key, "label": str(spec["label"]), "toggle": bool(spec["toggle"])}
 
 	refresh()
 
@@ -157,28 +164,34 @@ func refresh() -> void:
 	var battle: Node = BattleContext.battle()
 	if battle == null:
 		return
+	if _title_lbl != null and is_instance_valid(_title_lbl):
+		_title_lbl.text = Strings.t("training.title", "TRAINING")
 	for key in _rows:
 		var row: Dictionary = _rows[key]
 		var btn: Button = row.get("button") as Button
 		if btn == null or not is_instance_valid(btn):
 			continue
 		if not bool(row.get("toggle", false)):
+			btn.text = Strings.t(str(row.get("label_key", "")), str(row.get("label", "")))
 			continue
 		var on := false
 		var text := ""
+		var on_str: String = Strings.t("common.on", "ON")
+		var off_str: String = Strings.t("common.off", "OFF")
 		match str(key):
 			"no_cd":
 				on = bool(battle.get("training_no_cd"))
-				text = "NO CD: %s" % ("ON" if on else "OFF")
+				text = Strings.t("training.no_cd_fmt", "NO CD: %s", [on_str if on else off_str])
 			"inf_chakra":
 				on = bool(battle.get("training_inf_chakra"))
-				text = "INF CKR: %s" % ("ON" if on else "OFF")
+				text = Strings.t("training.inf_ckr_fmt", "INF CKR: %s", [on_str if on else off_str])
 			"speed":
 				on = bool(battle.get("training_speed"))
-				text = "SPEED: %s" % ("ON" if on else "OFF")
+				text = Strings.t("training.speed_fmt", "SPEED: %s", [on_str if on else off_str])
 			"dummy_attack":
 				on = bool(battle.get("training_dummy_attack"))
-				text = "DUMMY: %s" % ("ATK" if on else "IDLE")
+				var d_st: String = Strings.t("training.dummy_atk", "ATK") if on else Strings.t("training.dummy_idle", "IDLE")
+				text = Strings.t("training.dummy_fmt", "DUMMY: %s", [d_st])
 		btn.text = text
 		var active_color := Color("#ff8d8d") if str(key) == "dummy_attack" else (Color("#64b5f6") if str(key) == "inf_chakra" else Color("#8dff8d"))
 		btn.add_theme_color_override("font_color", active_color if on else Color.WHITE)

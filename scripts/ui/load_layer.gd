@@ -111,7 +111,7 @@ func _update_progress_visuals() -> void:
 		var fill_w: float = maxf(6.0, (_bar_track_w - 6.0) * clampf(_display_progress, 0.0, 1.0))
 		_bar_fill.size.x = fill_w
 	if is_instance_valid(_pct_lbl):
-		_pct_lbl.text = "LOADING  %d%%" % int(round(clampf(_display_progress, 0.0, 1.0) * 100.0))
+		_pct_lbl.text = Strings.t("load.loading_fmt", "LOADING  %d%%", [int(round(clampf(_display_progress, 0.0, 1.0) * 100.0))])
 	if is_instance_valid(_avatar):
 		var lead_x: float = _bar_origin.x + 12.0 + (_bar_track_w - 24.0) * clampf(_display_progress, 0.0, 1.0)
 		_avatar.position = Vector2(lead_x, _bar_origin.y - 22.0)
@@ -134,7 +134,7 @@ func _build() -> void:
 		player_group = "Konoha"
 	var enemy_group: String = "Akatsuki" if player_group == "Konoha" else "Konoha"
 	if mode_id == "training":
-		enemy_group = "DUMMY TARGET"
+		enemy_group = Strings.t("load.dummy_target", "DUMMY TARGET")
 
 	var p_roster: Array = cfg.call("roster", "player") if cfg != null else ["Naruto"]
 	var e_roster: Array = cfg.call("roster", "enemy") if cfg != null else ["Sasuke"]
@@ -188,11 +188,12 @@ func _build_header(vp: Vector2, mode_id: String, diff_id: String, map_id: int) -
 
 	var header_text: String = GameModes.title(mode_id).to_upper()
 	if GameModes.has_difficulty(mode_id):
-		header_text = "%s   •   %s" % [header_text, GameModes.difficulty_label(diff_id).to_upper()]
+		var d_label: String = Strings.t("diff.%s.title" % diff_id, GameModes.difficulty_label(diff_id).to_upper())
+		header_text = "%s   •   %s" % [header_text, d_label]
 	elif mode_id == "training":
-		header_text = "TRAINING MODE   •   COMBO LAB"
+		header_text = Strings.t("load.training_header", "TRAINING MODE   •   COMBO LAB")
 	elif mode_id == "deathmatch":
-		header_text = "DEATHMATCH   •   15 KILLS"
+		header_text = Strings.t("load.dm_header", "DEATHMATCH   •   15 KILLS")
 
 	var title_lbl := Label.new()
 	title_lbl.text = header_text
@@ -203,11 +204,11 @@ func _build_header(vp: Vector2, mode_id: String, diff_id: String, map_id: int) -
 	_Theme.style_label(title_lbl, 30, _Theme.PAPER, true, 3, _Theme.INK)
 	_root.add_child(title_lbl)
 
-	var map_name: String = "STAGE 0%d" % map_id
+	var map_name: String = Strings.t("load.stage_fmt", "STAGE 0%d", [map_id])
 	var cfg: Node = get_node_or_null("/root/GameConfig")
 	if cfg != null and cfg.has_method("get_map_info"):
 		var m_info: Dictionary = cfg.call("get_map_info", map_id)
-		map_name = str(m_info.get("name", map_name))
+		map_name = Strings.t("map.%d.name" % map_id, str(m_info.get("name", map_name)))
 	var stage_badge := _Theme.make_badge(map_name, _Theme.OCHRE, _Theme.INK, _Theme.INK, 13, Vector2(4.0, 4.0))
 	stage_badge.position = Vector2(vp.x - 256.0, 18.0)
 	stage_badge.custom_minimum_size = Vector2(226.0, 36.0)
@@ -225,12 +226,12 @@ func _build_vs_banner(vp: Vector2, mode_id: String, player_group: String, enemy_
 	var half_w: float = (vp.x - 148.0) * 0.5
 
 	# Team header tags
-	var p_badge := _Theme.make_badge("PLAYER  •  %s" % player_group.to_upper(), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, 13, Vector2(4.0, 4.0))
+	var p_badge := _Theme.make_badge(Strings.t("load.player_grp_fmt", "PLAYER  •  %s", [player_group.to_upper()]), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, 13, Vector2(4.0, 4.0))
 	p_badge.position = Vector2(32.0, area_top)
 	p_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(p_badge)
 
-	var e_label: String = enemy_group.to_upper() if mode_id == "training" else "ENEMY  •  %s" % enemy_group.to_upper()
+	var e_label: String = enemy_group.to_upper() if mode_id == "training" else Strings.t("load.enemy_grp_fmt", "ENEMY  •  %s", [enemy_group.to_upper()])
 	var e_badge := _Theme.make_badge(e_label, _Theme.INK, _Theme.PAPER, _Theme.VERMILION, 13, Vector2(4.0, 4.0))
 	e_badge.position = Vector2(vp.x - 246.0, area_top)
 	e_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -411,7 +412,7 @@ func _build_team_cards(roster: Array, area: Rect2, is_left: bool, mark_p1: bool)
 		card.add_child(plate)
 
 		var name_lbl := Label.new()
-		name_lbl.text = hero.to_upper() if hero != "" else "RANDOM"
+		name_lbl.text = hero.to_upper() if hero != "" else Strings.t("load.random", "RANDOM")
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_lbl.size = plate.size
@@ -446,13 +447,14 @@ func _build_bottom_strip(vp: Vector2, p_roster: Array) -> void:
 	_root.add_child(top_line)
 
 	# Combat Tip comic strip
-	var tip_tag := _Theme.make_badge("TIP", _Theme.OCHRE, _Theme.INK, _Theme.INK, 12, Vector2(3.0, 3.0))
+	var tip_tag := _Theme.make_badge(Strings.t("load.tip_tag", "TIP"), _Theme.OCHRE, _Theme.INK, _Theme.INK, 12, Vector2(3.0, 3.0))
 	tip_tag.position = Vector2(32.0, strip_y + 18.0)
 	tip_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(tip_tag)
 
+	var tip_idx: int = randi() % TIPS.size()
 	var tip_lbl := Label.new()
-	tip_lbl.text = TIPS[randi() % TIPS.size()]
+	tip_lbl.text = Strings.t("load.tip.%d" % tip_idx, TIPS[tip_idx])
 	tip_lbl.position = Vector2(106.0, strip_y + 16.0)
 	tip_lbl.size = Vector2(vp.x - 140.0, 34.0)
 	tip_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -487,7 +489,7 @@ func _build_bottom_strip(vp: Vector2, p_roster: Array) -> void:
 
 	# Percentage label right of track
 	_pct_lbl = Label.new()
-	_pct_lbl.text = "LOADING  0%"
+	_pct_lbl.text = Strings.t("load.loading_fmt", "LOADING  %d%%", [0])
 	_pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_pct_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_pct_lbl.position = Vector2(vp.x - 202.0, strip_y + 68.0)

@@ -18,8 +18,15 @@ var _layout_editing: bool = false
 func open() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 40
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
 	_build()
 	_set_frozen(true)
+
+func _on_language_changed(_lang: String) -> void:
+	_build()
 
 func _vp() -> Vector2:
 	var sz: Vector2 = get_viewport().get_visible_rect().size
@@ -95,7 +102,7 @@ func _build() -> void:
 	header.add_child(h_line)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "PAUSED"
+	title_lbl.text = Strings.t("pause.header", "PAUSED")
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.position = Vector2(12.0, 12.0)
 	title_lbl.size = Vector2(header.size.x - 24.0, 46.0)
@@ -116,20 +123,20 @@ func _build() -> void:
 	# Main Action Buttons
 	var btn_w: float = pw - 72.0
 	var bx: float = 36.0
-	var resume_btn := _make_comic_button("RESUME  ▸", Vector2(btn_w, 58.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 24)
+	var resume_btn := _make_comic_button(Strings.t("pause.resume", "RESUME  ▸"), Vector2(btn_w, 58.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 24)
 	resume_btn.position = Vector2(bx, 122.0)
-	resume_btn.add_theme_font_override("font", _Theme.display_font())
+	resume_btn.add_theme_font_override("font", _Theme.get_display_font())
 	resume_btn.pressed.connect(_on_resume)
 	box.add_child(resume_btn)
 
-	var layout_btn := _make_comic_button("EDIT CONTROL LAYOUT", Vector2(btn_w, 50.0), _Theme.OCHRE, _Theme.INK, _Theme.INK, _Theme.PAPER, 16)
+	var layout_btn := _make_comic_button(Strings.t("pause.edit_layout", "EDIT CONTROL LAYOUT"), Vector2(btn_w, 50.0), _Theme.OCHRE, _Theme.INK, _Theme.INK, _Theme.PAPER, 16)
 	layout_btn.position = Vector2(bx, 196.0)
 	layout_btn.pressed.connect(_on_layout)
 	box.add_child(layout_btn)
 
 	# Quick Audio Toggles Row
 	var qa_lbl := Label.new()
-	qa_lbl.text = "QUICK AUDIO"
+	qa_lbl.text = Strings.t("pause.settings_title", "QUICK AUDIO")
 	qa_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	qa_lbl.position = Vector2(bx, 266.0)
 	qa_lbl.size = Vector2(btn_w, 20.0)
@@ -139,28 +146,28 @@ func _build() -> void:
 
 	var t_gap: float = 12.0
 	var tw_w: float = (btn_w - t_gap * 2.0) / 3.0
-	_add_quick_toggle(box, Rect2(bx, 292.0, tw_w, 46.0), "BGM", bool(_get_setting("bgm", true)),
+	_add_quick_toggle(box, Rect2(bx, 292.0, tw_w, 46.0), Strings.t("pause.bgm", "BGM"), bool(_get_setting("bgm", true)),
 		func(on: bool) -> void:
 			var audio: Node = get_node_or_null("/root/AudioManager")
 			if audio != null:
 				audio.call("set_bgm_enabled", on)
 			else:
 				_set_setting("bgm", on)
-			_play(SFX_CHANGE))
+			_play(SFX_CHANGE), false)
 
-	_add_quick_toggle(box, Rect2(bx + tw_w + t_gap, 292.0, tw_w, 46.0), "VOICE", bool(_get_setting("voice", true)),
+	_add_quick_toggle(box, Rect2(bx + tw_w + t_gap, 292.0, tw_w, 46.0), Strings.t("pause.voice", "VOICE"), bool(_get_setting("voice", true)),
 		func(on: bool) -> void:
 			var audio: Node = get_node_or_null("/root/AudioManager")
 			if audio != null:
 				audio.call("set_voice_enabled", on)
 			else:
 				_set_setting("voice", on)
-			_play(SFX_CHANGE))
+			_play(SFX_CHANGE), false)
 
-	_add_quick_toggle(box, Rect2(bx + (tw_w + t_gap) * 2.0, 292.0, tw_w, 46.0), "MUTE", bool(_get_setting("muted", false)),
+	_add_quick_toggle(box, Rect2(bx + (tw_w + t_gap) * 2.0, 292.0, tw_w, 46.0), Strings.t("pause.mute", "MUTE"), bool(_get_setting("muted", false)),
 		func(on: bool) -> void:
 			_set_setting("muted", on)
-			_play(SFX_CHANGE))
+			_play(SFX_CHANGE), true)
 
 	# Divider
 	var div := ColorRect.new()
@@ -170,7 +177,7 @@ func _build() -> void:
 	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(div)
 
-	var btm_btn := _make_comic_button("BACK TO MENU", Vector2(btn_w, 52.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.INK, _Theme.VERMILION, 16)
+	var btm_btn := _make_comic_button(Strings.t("pause.exit", "BACK TO MENU"), Vector2(btn_w, 52.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.INK, _Theme.VERMILION, 16)
 	btm_btn.position = Vector2(bx, 380.0)
 	btm_btn.pressed.connect(_show_confirm)
 	box.add_child(btm_btn)
@@ -184,27 +191,28 @@ func _build() -> void:
 func _mode_subtitle() -> String:
 	var cfg: Node = get_node_or_null("/root/GameConfig")
 	if cfg == null:
-		return "BATTLE"
+		return Strings.t("mode.battle.title", "BATTLE")
 	var m_id: String = str(cfg.get("mode"))
 	var text: String = GameModes.title(m_id).to_upper()
 	if GameModes.has_difficulty(m_id):
-		text += "   •   %s" % GameModes.difficulty_label(str(cfg.get("difficulty"))).to_upper()
+		var d_id: String = str(cfg.get("difficulty"))
+		text += "   •   %s" % Strings.t("diff.%s.title" % d_id, GameModes.difficulty_label(d_id).to_upper())
 	elif m_id == "training":
-		text = "TRAINING MODE   •   COMBO LAB"
+		text = Strings.t("load.training_header", "TRAINING MODE   •   COMBO LAB")
 	elif m_id == "deathmatch":
-		text = "DEATHMATCH   •   15 KILLS"
+		text = Strings.t("load.dm_header", "DEATHMATCH   •   15 KILLS")
 	return text
 
-func _add_quick_toggle(parent: Control, rect: Rect2, label: String, init_on: bool, cb: Callable) -> void:
+func _add_quick_toggle(parent: Control, rect: Rect2, label: String, init_on: bool, cb: Callable, is_mute: bool = false) -> void:
 	var state := [init_on]
-	var bg_col: Color = _Theme.VERMILION if (label == "MUTE" and init_on) else (_Theme.INK if not init_on else Color("#2E9E5B"))
-	var btn := _make_comic_button("%s: %s" % [label, "ON" if init_on else "OFF"], rect.size, bg_col, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 12)
+	var bg_col: Color = _Theme.VERMILION if (is_mute and init_on) else (_Theme.INK if not init_on else Color("#2E9E5B"))
+	var btn := _make_comic_button("%s: %s" % [label, Strings.t("common.on", "ON") if init_on else Strings.t("common.off", "OFF")], rect.size, bg_col, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 12)
 	btn.position = rect.position
 	btn.pressed.connect(func() -> void:
 		state[0] = not bool(state[0])
 		var on: bool = bool(state[0])
-		btn.text = "%s: %s" % [label, "ON" if on else "OFF"]
-		var next_bg: Color = _Theme.VERMILION if (label == "MUTE" and on) else (_Theme.INK if not on else Color("#2E9E5B"))
+		btn.text = "%s: %s" % [label, Strings.t("common.on", "ON") if on else Strings.t("common.off", "OFF")]
+		var next_bg: Color = _Theme.VERMILION if (is_mute and on) else (_Theme.INK if not on else Color("#2E9E5B"))
 		btn.add_theme_stylebox_override("normal", _Theme.make_box(next_bg, _Theme.INK, 3, _Theme.INK, Vector2(3.0, 3.0)))
 		cb.call(on))
 	parent.add_child(btn)
@@ -272,7 +280,7 @@ func _show_confirm() -> void:
 	box.add_child(header)
 
 	var h_lbl := Label.new()
-	h_lbl.text = "CONFIRM EXIT"
+	h_lbl.text = Strings.t("pause.confirm_exit", "CONFIRM EXIT")
 	h_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_lbl.size = header.size
@@ -280,7 +288,7 @@ func _show_confirm() -> void:
 	header.add_child(h_lbl)
 
 	var ttl := Label.new()
-	ttl.text = "SURRENDER / RETURN TO MAIN MENU?"
+	ttl.text = Strings.t("pause.exit_title", "SURRENDER / RETURN TO MAIN MENU?")
 	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ttl.position = Vector2(18.0, 56.0)
 	ttl.size = Vector2(pw - 36.0, 42.0)
@@ -288,19 +296,19 @@ func _show_confirm() -> void:
 	box.add_child(ttl)
 
 	var desc := Label.new()
-	desc.text = "Current match progress will be lost."
+	desc.text = Strings.t("pause.exit_body", "Current match progress will be lost.")
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.position = Vector2(24.0, 102.0)
 	desc.size = Vector2(pw - 48.0, 28.0)
 	_Theme.style_label(desc, 14, _Theme.CHARCOAL, false, 0, _Theme.INK, true)
 	box.add_child(desc)
 
-	var yes_btn := _make_comic_button("YES", Vector2(160.0, 48.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 16)
+	var yes_btn := _make_comic_button(Strings.t("pause.exit_yes", "YES"), Vector2(160.0, 48.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 16)
 	yes_btn.position = Vector2(56.0, 152.0)
 	yes_btn.pressed.connect(_on_yes)
 	box.add_child(yes_btn)
 
-	var no_btn := _make_comic_button("CANCEL", Vector2(160.0, 48.0), _Theme.PAPER, _Theme.INK, _Theme.CHARCOAL, _Theme.PAPER, 16)
+	var no_btn := _make_comic_button(Strings.t("common.cancel", "CANCEL"), Vector2(160.0, 48.0), _Theme.PAPER, _Theme.INK, _Theme.CHARCOAL, _Theme.PAPER, 16)
 	no_btn.position = Vector2(pw - 216.0, 152.0)
 	no_btn.pressed.connect(_on_no)
 	box.add_child(no_btn)
@@ -333,6 +341,8 @@ func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
 	btn.size = sz
 	btn.custom_minimum_size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", font_px)

@@ -75,7 +75,7 @@ func attach(root: Control, vp: Vector2) -> void:
 	_holder.add_child(_num_lbl)
 
 	_word_lbl = Label.new()
-	_word_lbl.text = "HITS!"
+	_word_lbl.text = Strings.t("combo.hits", "HITS!")
 	_word_lbl.position = Vector2(110.0, 14.0) * ui_s
 	_word_lbl.size = Vector2(72.0, 32.0) * ui_s
 	_word_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -158,21 +158,21 @@ func _sync_visuals() -> void:
 		_num_lbl.text = str(_count)
 		_num_lbl.add_theme_color_override("font_color", _Theme.VERMILION if _count >= 20 else (_Theme.OCHRE if _count >= 5 else _Theme.PAPER))
 	if is_instance_valid(_word_lbl):
-		_word_lbl.text = "HIT!" if _count == 1 else "HITS!"
+		_word_lbl.text = Strings.t("combo.hit", "HIT!") if _count == 1 else Strings.t("combo.hits", "HITS!")
 	if is_instance_valid(_rank_lbl):
 		var rk := ""
 		var col: Color = _Theme.OCHRE
 		if _count >= 20:
-			rk = "SHINOBI MASTER!"
+			rk = Strings.t("combo.master", "SHINOBI MASTER!")
 			col = _Theme.VERMILION
 		elif _count >= 15:
-			rk = "UNSTOPPABLE!"
+			rk = Strings.t("combo.unstoppable", "UNSTOPPABLE!")
 			col = _Theme.VERMILION
 		elif _count >= 10:
-			rk = "GREAT!"
+			rk = Strings.t("combo.great", "GREAT!")
 			col = _Theme.OCHRE
 		elif _count >= 5:
-			rk = "NICE!"
+			rk = Strings.t("combo.nice", "NICE!")
 			col = _Theme.PAPER
 		_rank_lbl.text = rk
 		_rank_lbl.add_theme_color_override("font_color", col)

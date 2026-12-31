@@ -15,29 +15,68 @@ const SKEW_SHADER_PATH := "res://assets/shaders/ui/skew_panel.gdshader"
 const HALFTONE_SHADER_PATH := "res://assets/shaders/ui/manga_halftone.gdshader"
 const SILHOUETTE_SHADER_PATH := "res://assets/shaders/ui/ink_silhouette.gdshader"
 
+const CJK_SANS_FONTS := [
+	"Noto Sans CJK SC",
+	"Noto Sans SC",
+	"PingFang SC",
+	"Microsoft YaHei",
+	"Source Han Sans SC",
+	"Droid Sans Fallback",
+	"Noto Sans",
+	"DejaVu Sans",
+	"Liberation Sans",
+	"Roboto",
+	"Arial",
+	"sans-serif",
+]
+
 static var _display_font: Font = null
+static var _display_variation_cache: Font = null
 static var _ui_font: Font = null
 static var _ui_font_heavy: Font = null
 static var _skew_shader: Shader = null
 static var _halftone_shader: Shader = null
 static var _silhouette_shader: Shader = null
 
+static func current_lang() -> String:
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree:
+		var strings_node: Node = (loop as SceneTree).root.get_node_or_null("Strings")
+		if strings_node != null:
+			var code: String = str(strings_node.get("current_language"))
+			if code != "":
+				return code
+	return "en"
+
 static func display_font() -> Font:
-	if _display_font != null:
-		return _display_font
+	if _display_variation_cache != null:
+		return _display_variation_cache
 	if ResourceLoader.exists(DISPLAY_FONT_PATH):
 		var loaded := load(DISPLAY_FONT_PATH) as Font
 		if loaded != null:
 			_display_font = loaded
-			return _display_font
-	_display_font = ui_font_heavy()
-	return _display_font
+			var fv := FontVariation.new()
+			fv.base_font = loaded
+			fv.fallbacks = [ui_font_heavy()]
+			_display_variation_cache = fv
+			return _display_variation_cache
+	_display_variation_cache = ui_font_heavy()
+	return _display_variation_cache
+
+static func get_display_font(lang: String = "") -> Font:
+	var code: String = lang if lang != "" else current_lang()
+	if code == "zh":
+		return ui_font_heavy()
+	return display_font()
+
+static func get_body_font(_lang: String = "", heavy: bool = false) -> Font:
+	return ui_font_heavy() if heavy else ui_font()
 
 static func ui_font() -> Font:
 	if _ui_font != null:
 		return _ui_font
 	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Noto Sans", "DejaVu Sans", "Liberation Sans", "Roboto", "Arial", "Sans-Serif"])
+	sf.font_names = PackedStringArray(CJK_SANS_FONTS)
 	sf.font_weight = 700
 	sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
 	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
@@ -48,7 +87,7 @@ static func ui_font_heavy() -> Font:
 	if _ui_font_heavy != null:
 		return _ui_font_heavy
 	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Noto Sans", "DejaVu Sans", "Liberation Sans", "Roboto", "Arial", "Sans-Serif"])
+	sf.font_names = PackedStringArray(CJK_SANS_FONTS)
 	sf.font_weight = 900
 	sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
 	sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
@@ -86,7 +125,7 @@ static func make_box(bg: Color, border := INK, border_w := 3,
 
 static func style_label(lbl: Label, size_px: int, color := PAPER,
 		use_display := false, outline_px := 0, outline_col := INK, heavy := false) -> void:
-	var f: Font = display_font() if use_display else (ui_font_heavy() if heavy else ui_font())
+	var f: Font = get_display_font() if use_display else get_body_font("", heavy)
 	lbl.add_theme_font_override("font", f)
 	lbl.add_theme_font_size_override("font_size", size_px)
 	lbl.add_theme_color_override("font_color", color)

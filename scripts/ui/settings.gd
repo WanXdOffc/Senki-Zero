@@ -13,18 +13,20 @@ const HEADER_H := 68.0
 
 enum TabId { SOUND, CONTROL, GRAPHICS, LANGUAGE }
 
-const TABS := [
-	{"id": TabId.SOUND, "title": "SOUND", "sub": "AUDIO & VOICE"},
-	{"id": TabId.CONTROL, "title": "CONTROL", "sub": "HUD & KEYBOARD"},
-	{"id": TabId.GRAPHICS, "title": "GRAPHICS", "sub": "PRESET & FPS"},
-	{"id": TabId.LANGUAGE, "title": "LANGUAGE", "sub": "EN • ID • 中文"},
-]
+func _tab_defs() -> Array:
+	return [
+		{"id": TabId.SOUND, "title": Strings.t("settings.tab.sound", "SOUND"), "sub": Strings.t("settings.tab.sound_sub", "AUDIO & VOICE")},
+		{"id": TabId.CONTROL, "title": Strings.t("settings.tab.control", "CONTROL"), "sub": Strings.t("settings.tab.control_sub", "HUD & KEYBOARD")},
+		{"id": TabId.GRAPHICS, "title": Strings.t("settings.tab.graphics", "GRAPHICS"), "sub": Strings.t("settings.tab.graphics_sub", "PRESET & FPS")},
+		{"id": TabId.LANGUAGE, "title": Strings.t("settings.tab.language", "LANGUAGE"), "sub": Strings.t("settings.tab.language_sub", "EN • ID • 中文")},
+	]
 
-const LANGUAGES := [
-	{"code": "en", "title": "ENGLISH", "native": "English", "desc": "Default international interface."},
-	{"code": "id", "title": "BAHASA INDONESIA", "native": "Indonesia", "desc": "Antarmuka Bahasa Indonesia (fallback otomatis bila kunci belum tersedia)."},
-	{"code": "zh", "title": "中文 (CHINESE)", "native": "简体中文", "desc": "Simplified Chinese interface where localized strings exist."},
-]
+func _lang_defs() -> Array:
+	return [
+		{"code": "en", "title": "ENGLISH", "native": "English", "desc": Strings.t("settings.lang.en_desc", "Default international interface.")},
+		{"code": "id", "title": "BAHASA INDONESIA", "native": "Indonesia", "desc": Strings.t("settings.lang.id_desc", "Bahasa Indonesia interface across menus, HUD, shop, and battle banners.")},
+		{"code": "zh", "title": "中文 (CHINESE)", "native": "简体中文", "desc": Strings.t("settings.lang.zh_desc", "Simplified Chinese interface with automatic CJK font support.")},
+	]
 
 var _root: Control = null
 var _content_box: Control = null
@@ -48,7 +50,14 @@ func _ready() -> void:
 	_root.name = "SettingsRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
 	get_viewport().size_changed.connect(_build)
+	_build()
+
+func _on_language_changed(_lang: String) -> void:
 	_build()
 
 func _vp() -> Vector2:
@@ -137,13 +146,13 @@ func _build_header(vp: Vector2) -> void:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(line)
 
-	var back_btn := _make_comic_button("◂  BACK", Vector2(124.0, 42.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 14)
+	var back_btn := _make_comic_button(Strings.t("common.back", "◂  BACK"), Vector2(124.0, 42.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 14)
 	back_btn.position = Vector2(24.0, 12.0)
 	back_btn.pressed.connect(_on_back)
 	_root.add_child(back_btn)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "SETTINGS"
+	title_lbl.text = Strings.t("settings.header", "SETTINGS")
 	title_lbl.position = Vector2(168.0, 10.0)
 	title_lbl.size = Vector2(360.0, 46.0)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -154,7 +163,7 @@ func _build_header(vp: Vector2) -> void:
 	title_lbl.add_theme_constant_override("shadow_offset_y", 3)
 	_root.add_child(title_lbl)
 
-	var ver_badge := _Theme.make_badge("BUILD %s" % GameData.VERSION_CODE, _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, 12, Vector2(3.0, 3.0))
+	var ver_badge := _Theme.make_badge(Strings.t("settings.build_fmt", "BUILD %s", [GameData.VERSION_CODE]), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, 12, Vector2(3.0, 3.0))
 	ver_badge.position = Vector2(vp.x - 180.0, 17.0)
 	ver_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(ver_badge)
@@ -162,8 +171,9 @@ func _build_header(vp: Vector2) -> void:
 func _build_sidebar(area: Rect2) -> void:
 	var btn_h: float = 78.0
 	var gap: float = 16.0
-	for i in TABS.size():
-		var def: Dictionary = TABS[i]
+	var tabs: Array = _tab_defs()
+	for i in tabs.size():
+		var def: Dictionary = tabs[i]
 		var tab_id: int = int(def["id"])
 		var base_pos := Vector2(area.position.x, area.position.y + i * (btn_h + gap))
 
@@ -316,11 +326,11 @@ func _add_tab_header(sz: Vector2, title: String, subtitle: String) -> float:
 # ---------------------------------------------------------------------------
 
 func _build_sound_tab(sz: Vector2) -> void:
-	var y: float = _add_tab_header(sz, "SOUND & AUDIO", "Adjust music, combat effects, voice lines, and audio caching.")
+	var y: float = _add_tab_header(sz, Strings.t("settings.sound.header", "SOUND & AUDIO"), Strings.t("settings.sound.sub", "Adjust music, combat effects, voice lines, and audio caching."))
 	var pad_x: float = 28.0
 	var row_w: float = sz.x - pad_x * 2.0
 
-	y = _add_slider_row(Rect2(pad_x, y, row_w, 72.0), "BGM VOLUME", "Background music volume",
+	y = _add_slider_row(Rect2(pad_x, y, row_w, 72.0), Strings.t("settings.sound.bgm", "BGM VOLUME"), Strings.t("settings.sound.bgm_desc", "Background music volume"),
 		float(_get_setting("bgm_volume", 0.8)), 0.0, 1.0, 0.05,
 		func(v: float) -> void:
 			var audio: Node = get_node_or_null("/root/AudioManager")
@@ -330,7 +340,7 @@ func _build_sound_tab(sz: Vector2) -> void:
 			_set_setting("bgm_volume", v)
 			_play(SFX_CHANGE))
 
-	y = _add_slider_row(Rect2(pad_x, y + 10.0, row_w, 72.0), "SFX VOLUME", "Hit impacts, jutsu, and menu sounds",
+	y = _add_slider_row(Rect2(pad_x, y + 10.0, row_w, 72.0), Strings.t("settings.sound.sfx", "SFX VOLUME"), Strings.t("settings.sound.sfx_desc", "Hit impacts, jutsu, and menu sounds"),
 		float(_get_setting("sfx_volume", 0.8)), 0.0, 1.0, 0.05,
 		func(v: float) -> void:
 			var audio: Node = get_node_or_null("/root/AudioManager")
@@ -341,7 +351,7 @@ func _build_sound_tab(sz: Vector2) -> void:
 			_set_setting("sfx_volume", v)
 			_play(SFX_CHANGE))
 
-	y = _add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), "CHARACTER VOICE", "Intro quotes, jutsu callouts, and battle cries",
+	y = _add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), Strings.t("settings.sound.voice", "CHARACTER VOICE"), Strings.t("settings.sound.voice_desc", "Intro quotes, jutsu callouts, and battle cries"),
 		bool(_get_setting("voice", true)),
 		func(on: bool) -> void:
 			var audio: Node = get_node_or_null("/root/AudioManager")
@@ -351,13 +361,13 @@ func _build_sound_tab(sz: Vector2) -> void:
 				_set_setting("voice", on)
 			_play(SFX_CHANGE))
 
-	y = _add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), "MUTE ALL AUDIO", "Silence music, SFX, and voices instantly",
+	y = _add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), Strings.t("settings.sound.mute", "MUTE ALL AUDIO"), Strings.t("settings.sound.mute_desc", "Silence music, SFX, and voices instantly"),
 		bool(_get_setting("muted", false)),
 		func(on: bool) -> void:
 			_set_setting("muted", on)
 			_play(SFX_CHANGE))
 
-	_add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), "AUDIO PRELOAD", "Disable to reduce RAM usage on low-spec devices",
+	_add_toggle_row(Rect2(pad_x, y + 10.0, row_w, 66.0), Strings.t("settings.sound.preload", "AUDIO PRELOAD"), Strings.t("settings.sound.preload_desc", "Disable to reduce RAM usage on low-spec devices"),
 		bool(_get_setting("preload", true)),
 		func(on: bool) -> void:
 			_set_setting("preload", on)
@@ -442,13 +452,13 @@ func _add_toggle_row(rect: Rect2, label: String, desc: String, init_on: bool, on
 	card.add_child(d_lbl)
 
 	var state := [init_on]
-	var btn := _make_comic_button("ON" if init_on else "OFF", Vector2(106.0, 38.0),
+	var btn := _make_comic_button(Strings.t("common.on", "ON") if init_on else Strings.t("common.off", "OFF"), Vector2(106.0, 38.0),
 		_Theme.VERMILION if init_on else _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
 	btn.position = Vector2(rect.size.x - 124.0, (rect.size.y - 38.0) * 0.5)
 	btn.pressed.connect(func() -> void:
 		state[0] = not bool(state[0])
 		var on: bool = bool(state[0])
-		btn.text = "ON" if on else "OFF"
+		btn.text = Strings.t("common.on", "ON") if on else Strings.t("common.off", "OFF")
 		btn.add_theme_stylebox_override("normal", _Theme.make_box(_Theme.VERMILION if on else _Theme.CHARCOAL, _Theme.INK, 3, _Theme.INK, Vector2(3.0, 3.0)))
 		on_toggle.call(on))
 	card.add_child(btn)
@@ -459,7 +469,7 @@ func _add_toggle_row(rect: Rect2, label: String, desc: String, init_on: bool, on
 # ---------------------------------------------------------------------------
 
 func _build_control_tab(sz: Vector2) -> void:
-	var y: float = _add_tab_header(sz, "CONTROLS & LAYOUT", "Customize touch button sizes, positions, and check PC keybinds.")
+	var y: float = _add_tab_header(sz, Strings.t("settings.ctrl.header", "CONTROLS & LAYOUT"), Strings.t("settings.ctrl.sub", "Customize touch button sizes, positions, and check PC keybinds."))
 	var pad_x: float = 28.0
 	var row_w: float = sz.x - pad_x * 2.0
 
@@ -473,7 +483,7 @@ func _build_control_tab(sz: Vector2) -> void:
 	_content_box.add_child(sc_card)
 
 	var sc_lbl := Label.new()
-	sc_lbl.text = "HUD BUTTON SCALE"
+	sc_lbl.text = Strings.t("settings.ctrl.scale", "HUD BUTTON SCALE")
 	sc_lbl.position = Vector2(18.0, 14.0)
 	sc_lbl.size = Vector2(260.0, 24.0)
 	sc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -481,7 +491,7 @@ func _build_control_tab(sz: Vector2) -> void:
 	sc_card.add_child(sc_lbl)
 
 	var sc_desc := Label.new()
-	sc_desc.text = "Live preview of virtual attack & skill buttons"
+	sc_desc.text = Strings.t("settings.ctrl.scale_desc", "Live preview of virtual attack & skill buttons")
 	sc_desc.position = Vector2(18.0, 38.0)
 	sc_desc.size = Vector2(300.0, 20.0)
 	sc_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -542,12 +552,12 @@ func _build_control_tab(sz: Vector2) -> void:
 	# Action buttons row
 	y += 144.0
 	var edit_w: float = (row_w - 16.0) * 0.56
-	var edit_btn := _make_comic_button("EDIT CONTROL LAYOUT  ▸", Vector2(edit_w, 54.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 17)
+	var edit_btn := _make_comic_button(Strings.t("settings.ctrl.edit_layout", "EDIT CONTROL LAYOUT  ▸"), Vector2(edit_w, 54.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 17)
 	edit_btn.position = Vector2(pad_x, y)
 	edit_btn.pressed.connect(_open_layout_editor)
 	_content_box.add_child(edit_btn)
 
-	var reset_btn := _make_comic_button("RESET TO DEFAULT", Vector2(row_w - edit_w - 16.0, 54.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	var reset_btn := _make_comic_button(Strings.t("settings.ctrl.reset_btn", "RESET TO DEFAULT"), Vector2(row_w - edit_w - 16.0, 54.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
 	reset_btn.position = Vector2(pad_x + edit_w + 16.0, y)
 	reset_btn.pressed.connect(_show_reset_confirm)
 	_content_box.add_child(reset_btn)
@@ -563,7 +573,7 @@ func _build_control_tab(sz: Vector2) -> void:
 	_content_box.add_child(kb_card)
 
 	var kb_title := Label.new()
-	kb_title.text = "PC KEYBOARD CONTROLS"
+	kb_title.text = Strings.t("settings.ctrl.kb_title", "PC KEYBOARD CONTROLS")
 	kb_title.position = Vector2(18.0, 12.0)
 	kb_title.size = Vector2(row_w - 36.0, 22.0)
 	kb_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -571,14 +581,14 @@ func _build_control_tab(sz: Vector2) -> void:
 	kb_card.add_child(kb_title)
 
 	var bindings := [
-		["WASD / ARROWS", "Move Character"],
-		["J", "Basic Attack / Combo"],
-		["U  /  I  /  O", "Skill 1  /  Skill 2  /  Skill 3"],
-		["K  /  H", "Ougi 1  /  Ougi 2"],
-		["L", "Use Ramen (Heal)"],
-		["1  /  2  /  3", "Active Gear Slots"],
-		["B", "Open Gear Shop"],
-		["ESC", "Pause / Back"],
+		["WASD / ARROWS", Strings.t("settings.ctrl.kb_move", "Move Character")],
+		["J", Strings.t("settings.ctrl.kb_atk", "Basic Attack / Combo")],
+		["U  /  I  /  O", Strings.t("settings.ctrl.kb_sk", "Skill 1  /  Skill 2  /  Skill 3")],
+		["K  /  H", Strings.t("settings.ctrl.kb_ougi", "Ougi 1  /  Ougi 2")],
+		["L", Strings.t("settings.ctrl.kb_ramen", "Use Ramen (Heal)")],
+		["1  /  2  /  3", Strings.t("settings.ctrl.kb_gear", "Active Gear Slots")],
+		["B", Strings.t("settings.ctrl.kb_shop", "Open Gear Shop")],
+		["ESC", Strings.t("settings.ctrl.kb_pause", "Pause / Back")],
 	]
 	var col_w: float = (row_w - 40.0) * 0.5
 	for i in bindings.size():
@@ -650,7 +660,7 @@ func _show_reset_confirm() -> void:
 	_confirm_overlay.add_child(box)
 
 	var ttl := Label.new()
-	ttl.text = "RESET CONTROLS TO DEFAULT?"
+	ttl.text = Strings.t("settings.ctrl.reset_title", "RESET CONTROLS TO DEFAULT?")
 	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ttl.position = Vector2(18.0, 32.0)
 	ttl.size = Vector2(pw - 36.0, 38.0)
@@ -658,14 +668,14 @@ func _show_reset_confirm() -> void:
 	box.add_child(ttl)
 
 	var desc := Label.new()
-	desc.text = "All button positions and HUD scale will return to default."
+	desc.text = Strings.t("settings.ctrl.reset_body", "All button positions and HUD scale will return to default.")
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.position = Vector2(24.0, 78.0)
 	desc.size = Vector2(pw - 48.0, 30.0)
 	_Theme.style_label(desc, 13, _Theme.CHARCOAL, false, 0, _Theme.INK, true)
 	box.add_child(desc)
 
-	var yes_btn := _make_comic_button("YES, RESET", Vector2(160.0, 44.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	var yes_btn := _make_comic_button(Strings.t("settings.ctrl.reset_yes", "YES, RESET"), Vector2(160.0, 44.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
 	yes_btn.position = Vector2(48.0, 136.0)
 	yes_btn.pressed.connect(func() -> void:
 		HudLayout.reset_all()
@@ -674,7 +684,7 @@ func _show_reset_confirm() -> void:
 		_rebuild_tab_content(false))
 	box.add_child(yes_btn)
 
-	var no_btn := _make_comic_button("CANCEL", Vector2(160.0, 44.0), _Theme.PAPER, _Theme.INK, _Theme.CHARCOAL, _Theme.PAPER, 14)
+	var no_btn := _make_comic_button(Strings.t("common.cancel", "CANCEL"), Vector2(160.0, 44.0), _Theme.PAPER, _Theme.INK, _Theme.CHARCOAL, _Theme.PAPER, 14)
 	no_btn.position = Vector2(pw - 208.0, 136.0)
 	no_btn.pressed.connect(_close_reset_confirm)
 	box.add_child(no_btn)
@@ -686,37 +696,54 @@ func _close_reset_confirm() -> void:
 	_confirm_overlay = null
 
 # ---------------------------------------------------------------------------
-# Tab 3: GRAPHICS (Preset, Target FPS, Smooth Motion, FPS Counter)
+# Tab 3: GRAPHICS (Preset, Color Grading, Brightness, FPS, Smooth Motion)
 # ---------------------------------------------------------------------------
 
 func _build_graphics_tab(sz: Vector2) -> void:
-	var y: float = _add_tab_header(sz, "GRAPHICS & PERFORMANCE", "Tune visual effects, frame rate cap, and smooth 2D motion.")
+	var header_y: float = _add_tab_header(sz, Strings.t("settings.gfx.header", "GRAPHICS & PERFORMANCE"), Strings.t("settings.gfx.sub", "Tune visual quality, color grading, brightness, and frame rate cap."))
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(0.0, header_y)
+	scroll.size = Vector2(sz.x, sz.y - header_y - 10.0)
+	scroll.clip_contents = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_content_box.add_child(scroll)
+
+	var body := Control.new()
 	var pad_x: float = 28.0
-	var row_w: float = sz.x - pad_x * 2.0
+	var row_w: float = sz.x - pad_x * 2.0 - 14.0
+	body.custom_minimum_size = Vector2(sz.x - 14.0, 690.0)
+	body.size = body.custom_minimum_size
+	scroll.add_child(body)
+
 	var gm: Node = get_node_or_null("/root/GraphicsManager")
 	var cur_preset: String = str(gm.get("preset")) if gm != null else "hd"
+	var cur_cg: String = str(gm.get("color_grading")) if gm != null else "natural"
+	var cur_bright: float = clampf(float(gm.get("brightness")), 0.70, 1.30) if gm != null else 1.0
 	var cur_fps: int = int(gm.get("target_fps")) if gm != null else 60
 	var cur_smooth: bool = bool(gm.get("smooth_motion")) if gm != null else true
 	var cur_show_fps: bool = bool(gm.get("show_fps")) if gm != null else false
 
+	var y: float = 4.0
+
 	# Section 1: Quality Preset (LOW / MEDIUM / HD)
 	var p_lbl := Label.new()
-	p_lbl.text = "QUALITY PRESET"
+	p_lbl.text = Strings.t("settings.gfx.preset_label", "QUALITY PRESET")
 	p_lbl.position = Vector2(pad_x, y)
 	p_lbl.size = Vector2(row_w, 22.0)
 	p_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_Theme.style_label(p_lbl, 13, _Theme.INK, false, 0, _Theme.INK, true)
-	_content_box.add_child(p_lbl)
+	body.add_child(p_lbl)
 
 	var preset_defs := [
-		{"id": "low", "title": "LOW", "sub": "BATTERY SAVER"},
-		{"id": "medium", "title": "MEDIUM", "sub": "BALANCED"},
-		{"id": "hd", "title": "HD", "sub": "FULL VISUALS"},
+		{"id": "low", "title": Strings.t("settings.gfx.low", "LOW"), "sub": Strings.t("settings.gfx.low_sub", "BATTERY SAVER")},
+		{"id": "medium", "title": Strings.t("settings.gfx.med", "MEDIUM"), "sub": Strings.t("settings.gfx.med_sub", "BALANCED")},
+		{"id": "hd", "title": Strings.t("settings.gfx.hd", "HD"), "sub": Strings.t("settings.gfx.hd_sub", "FULL VISUALS")},
 	]
-	var p_gap: float = 14.0
+	var p_gap: float = 12.0
 	var p_w: float = (row_w - p_gap * 2.0) / 3.0
-	var p_h: float = 70.0
-	y += 26.0
+	var p_h: float = 64.0
+	y += 24.0
 	for i in preset_defs.size():
 		var pd: Dictionary = preset_defs[i]
 		var pid: String = str(pd["id"])
@@ -729,7 +756,7 @@ func _build_graphics_tab(sz: Vector2) -> void:
 		card.add_theme_stylebox_override("panel", _Theme.make_box(
 			_Theme.VERMILION if is_sel else Color("#EBE3D3"),
 			_Theme.INK, 3, _Theme.INK, Vector2(3.0, 3.0)))
-		_content_box.add_child(card)
+		body.add_child(card)
 
 		var bar := ColorRect.new()
 		bar.color = _Theme.OCHRE if is_sel else _Theme.INK
@@ -740,18 +767,18 @@ func _build_graphics_tab(sz: Vector2) -> void:
 
 		var t_lbl := Label.new()
 		t_lbl.text = str(pd["title"])
-		t_lbl.position = Vector2(22.0, 10.0)
-		t_lbl.size = Vector2(p_w - 30.0, 30.0)
+		t_lbl.position = Vector2(20.0, 8.0)
+		t_lbl.size = Vector2(p_w - 28.0, 26.0)
 		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_Theme.style_label(t_lbl, 22, _Theme.PAPER if is_sel else _Theme.INK, true, 0, _Theme.INK)
+		_Theme.style_label(t_lbl, 20, _Theme.PAPER if is_sel else _Theme.INK, true, 0, _Theme.INK)
 		card.add_child(t_lbl)
 
 		var s_lbl := Label.new()
 		s_lbl.text = str(pd["sub"])
-		s_lbl.position = Vector2(22.0, 42.0)
-		s_lbl.size = Vector2(p_w - 30.0, 18.0)
+		s_lbl.position = Vector2(20.0, 36.0)
+		s_lbl.size = Vector2(p_w - 28.0, 18.0)
 		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_Theme.style_label(s_lbl, 11, _Theme.OCHRE if is_sel else _Theme.CHARCOAL, false, 0, _Theme.INK, true)
+		_Theme.style_label(s_lbl, 10, _Theme.OCHRE if is_sel else _Theme.CHARCOAL, false, 0, _Theme.INK, true)
 		card.add_child(s_lbl)
 
 		card.gui_input.connect(func(ev: InputEvent) -> void:
@@ -762,42 +789,173 @@ func _build_graphics_tab(sz: Vector2) -> void:
 				_play(SFX_CONFIRM)
 				_rebuild_tab_content(false))
 
-	# Preset summary box
-	y += p_h + 10.0
+	y += p_h + 8.0
 	var info_box := Panel.new()
 	info_box.position = Vector2(pad_x, y)
-	info_box.size = Vector2(row_w, 54.0)
+	info_box.size = Vector2(row_w, 46.0)
 	info_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_box.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, _Theme.INK, 2, _Theme.OCHRE, Vector2(3.0, 3.0)))
-	_content_box.add_child(info_box)
+	body.add_child(info_box)
 
-	var sum_text: String = str(gm.call("preset_summary", cur_preset)) if gm != null else ""
 	var sum_lbl := Label.new()
-	sum_lbl.text = sum_text
+	sum_lbl.text = str(gm.call("preset_summary", cur_preset)) if gm != null else ""
 	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sum_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sum_lbl.position = Vector2(14.0, 4.0)
-	sum_lbl.size = Vector2(row_w - 28.0, 46.0)
+	sum_lbl.position = Vector2(12.0, 2.0)
+	sum_lbl.size = Vector2(row_w - 24.0, 42.0)
 	sum_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_Theme.style_label(sum_lbl, 12, _Theme.PAPER, false, 0, _Theme.INK, false)
+	_Theme.style_label(sum_lbl, 11, _Theme.PAPER, false, 0, _Theme.INK, false)
 	info_box.add_child(sum_lbl)
 
-	# Section 2: Target FPS (30 / 60 / 120 / MAX)
-	y += 70.0
+	# Section 2: 4 Color Grading Styles (arena only)
+	y += 60.0
+	var cg_lbl := Label.new()
+	cg_lbl.text = Strings.t("settings.gfx.cg_label", "COLOR GRADING  (ARENA ONLY)")
+	cg_lbl.position = Vector2(pad_x, y)
+	cg_lbl.size = Vector2(row_w, 22.0)
+	cg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(cg_lbl, 13, _Theme.INK, false, 0, _Theme.INK, true)
+	body.add_child(cg_lbl)
+
+	var cg_defs := [
+		{"id": "natural", "title": Strings.t("settings.gfx.cg_natural", "NATURAL"), "sub": Strings.t("settings.gfx.cg_natural_sub", "DEFAULT")},
+		{"id": "vivid", "title": Strings.t("settings.gfx.cg_vivid", "ANIME VIVID"), "sub": Strings.t("settings.gfx.cg_vivid_sub", "FRESH")},
+		{"id": "cinematic", "title": Strings.t("settings.gfx.cg_cinematic", "CINEMATIC"), "sub": Strings.t("settings.gfx.cg_cinematic_sub", "PER MAP")},
+		{"id": "manga_ink", "title": Strings.t("settings.gfx.cg_manga", "MANGA INK"), "sub": Strings.t("settings.gfx.cg_manga_sub", "DRAMATIC")},
+	]
+	y += 24.0
+	var cg_gap: float = 10.0
+	var cg_w: float = (row_w - cg_gap * 3.0) / 4.0
+	var cg_h: float = 60.0
+	for i in cg_defs.size():
+		var cd: Dictionary = cg_defs[i]
+		var cid: String = str(cd["id"])
+		var is_sel: bool = (cid == cur_cg)
+		var card := Panel.new()
+		card.position = Vector2(pad_x + float(i) * (cg_w + cg_gap), y)
+		card.size = Vector2(cg_w, cg_h)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.add_theme_stylebox_override("panel", _Theme.make_box(
+			_Theme.VERMILION if is_sel else Color("#EBE3D3"),
+			_Theme.INK, 3, _Theme.OCHRE if is_sel else _Theme.INK, Vector2(3.0, 3.0)))
+		body.add_child(card)
+
+		var t_lbl := Label.new()
+		t_lbl.text = str(cd["title"])
+		t_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t_lbl.position = Vector2(4.0, 10.0)
+		t_lbl.size = Vector2(cg_w - 8.0, 22.0)
+		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(t_lbl, 12, _Theme.PAPER if is_sel else _Theme.INK, false, 0, _Theme.INK, true)
+		card.add_child(t_lbl)
+
+		var s_lbl := Label.new()
+		s_lbl.text = str(cd["sub"])
+		s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s_lbl.position = Vector2(4.0, 34.0)
+		s_lbl.size = Vector2(cg_w - 8.0, 16.0)
+		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(s_lbl, 9, _Theme.OCHRE if is_sel else _Theme.CHARCOAL, false, 0, _Theme.INK, true)
+		card.add_child(s_lbl)
+
+		card.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				get_viewport().set_input_as_handled()
+				if gm != null:
+					gm.call("set_color_grading", cid)
+				_play(SFX_CHANGE)
+				_rebuild_tab_content(false))
+
+	y += cg_h + 6.0
+	var cg_desc := Label.new()
+	cg_desc.text = str(gm.call("color_grading_summary", cur_cg)) if gm != null else ""
+	cg_desc.position = Vector2(pad_x + 4.0, y)
+	cg_desc.size = Vector2(row_w - 8.0, 20.0)
+	cg_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(cg_desc, 11, _Theme.CHARCOAL, false, 0, _Theme.INK, false)
+	body.add_child(cg_desc)
+
+	# Section 3: Brightness Slider (70% - 130%, step 5%, Reset 100%)
+	y += 28.0
+	var br_card := Panel.new()
+	br_card.position = Vector2(pad_x, y)
+	br_card.size = Vector2(row_w, 72.0)
+	br_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	br_card.add_theme_stylebox_override("panel", _Theme.make_box(Color("#EBE3D3"), _Theme.INK, 2, _Theme.INK, Vector2(3.0, 3.0)))
+	body.add_child(br_card)
+
+	var br_lbl := Label.new()
+	br_lbl.text = Strings.t("settings.gfx.brightness", "BRIGHTNESS  (ARENA ONLY)")
+	br_lbl.position = Vector2(18.0, 10.0)
+	br_lbl.size = Vector2(260.0, 22.0)
+	br_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(br_lbl, 14, _Theme.INK, false, 0, _Theme.INK, true)
+	br_card.add_child(br_lbl)
+
+	var br_desc := Label.new()
+	br_desc.text = Strings.t("settings.gfx.brightness_desc", "Adjusts arena exposure (70%–130%) without affecting HUD or text.")
+	br_desc.position = Vector2(18.0, 36.0)
+	br_desc.size = Vector2(360.0, 20.0)
+	br_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(br_desc, 11, _Theme.CHARCOAL, false, 0, _Theme.INK, false)
+	br_card.add_child(br_desc)
+
+	var br_slider_w: float = clampf(row_w * 0.30, 150.0, 240.0)
+	var br_slider := HSlider.new()
+	br_slider.min_value = 0.70
+	br_slider.max_value = 1.30
+	br_slider.step = 0.05
+	br_slider.value = cur_bright
+	br_slider.position = Vector2(row_w - br_slider_w - 178.0, 22.0)
+	br_slider.size = Vector2(br_slider_w, 28.0)
+	br_slider.focus_mode = Control.FOCUS_NONE
+	br_card.add_child(br_slider)
+
+	var br_pct := Label.new()
+	br_pct.text = "%d%%" % roundi(cur_bright * 100.0)
+	br_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	br_pct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	br_pct.position = Vector2(row_w - 170.0, 20.0)
+	br_pct.size = Vector2(62.0, 32.0)
+	br_pct.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(br_pct, 15, _Theme.VERMILION, false, 0, _Theme.INK, true)
+	br_card.add_child(br_pct)
+
+	var br_reset := _make_comic_button(Strings.t("common.reset", "RESET"), Vector2(88.0, 34.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 11)
+	br_reset.position = Vector2(row_w - 102.0, 19.0)
+	br_reset.pressed.connect(func() -> void:
+		br_slider.value = 1.0
+		br_pct.text = "100%"
+		if gm != null:
+			gm.call("set_brightness", 1.0)
+		_play(SFX_CHANGE))
+	br_card.add_child(br_reset)
+
+	br_slider.value_changed.connect(func(v: float) -> void:
+		br_pct.text = "%d%%" % roundi(v * 100.0))
+	br_slider.drag_ended.connect(func(changed: bool) -> void:
+		if changed:
+			if gm != null:
+				gm.call("set_brightness", br_slider.value)
+			_play(SFX_CHANGE))
+
+	# Section 4: Target FPS (30 / 60 / 120 / MAX)
+	y += 88.0
 	var f_lbl := Label.new()
-	f_lbl.text = "TARGET FPS"
+	f_lbl.text = Strings.t("settings.gfx.target_fps", "TARGET FPS")
 	f_lbl.position = Vector2(pad_x, y)
 	f_lbl.size = Vector2(row_w, 22.0)
 	f_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_Theme.style_label(f_lbl, 13, _Theme.INK, false, 0, _Theme.INK, true)
-	_content_box.add_child(f_lbl)
+	body.add_child(f_lbl)
 
-	y += 26.0
+	y += 24.0
 	var fps_defs := [
 		{"val": 30, "label": "30 FPS"},
 		{"val": 60, "label": "60 FPS"},
 		{"val": 120, "label": "120 FPS"},
-		{"val": 0, "label": "MAX"},
+		{"val": 0, "label": Strings.t("settings.gfx.fps_max", "MAX")},
 	]
 	var f_gap: float = 12.0
 	var f_w: float = (row_w - f_gap * 3.0) / 4.0
@@ -805,7 +963,7 @@ func _build_graphics_tab(sz: Vector2) -> void:
 		var fd: Dictionary = fps_defs[i]
 		var f_val: int = int(fd["val"])
 		var is_sel: bool = (f_val == cur_fps)
-		var btn := _make_comic_button(str(fd["label"]), Vector2(f_w, 46.0),
+		var btn := _make_comic_button(str(fd["label"]), Vector2(f_w, 44.0),
 			_Theme.VERMILION if is_sel else Color("#EBE3D3"),
 			_Theme.PAPER if is_sel else _Theme.INK,
 			_Theme.OCHRE, _Theme.INK, 14)
@@ -815,40 +973,81 @@ func _build_graphics_tab(sz: Vector2) -> void:
 				gm.call("set_target_fps", f_val)
 			_play(SFX_CHANGE)
 			_rebuild_tab_content(false))
-		_content_box.add_child(btn)
+		body.add_child(btn)
 
-	# Section 3 & 4: Smooth Motion & Show FPS Counter
-	y += 64.0
-	y = _add_toggle_row(Rect2(pad_x, y, row_w, 66.0), "SMOOTH MOTION",
-		"2D physics interpolation for smoother character & camera movement on 60–120Hz displays.",
+	# Section 5 & 6: Smooth Motion & Show FPS Counter (mounted into scrollable body)
+	y += 58.0
+	y = _add_toggle_row_to(body, Rect2(pad_x, y, row_w, 64.0), Strings.t("settings.gfx.smooth", "SMOOTH MOTION"),
+		Strings.t("settings.gfx.smooth_desc", "2D physics interpolation for smoother character & camera movement on 60–120Hz displays."),
 		cur_smooth,
 		func(on: bool) -> void:
 			if gm != null:
 				gm.call("set_smooth_motion", on)
 			_play(SFX_CHANGE))
 
-	_add_toggle_row(Rect2(pad_x, y + 12.0, row_w, 66.0), "SHOW FPS COUNTER",
-		"Display a compact live FPS badge in the top-right corner.",
+	y = _add_toggle_row_to(body, Rect2(pad_x, y + 10.0, row_w, 64.0), Strings.t("settings.gfx.show_fps", "SHOW FPS COUNTER"),
+		Strings.t("settings.gfx.show_fps_desc", "Display a compact live FPS badge next to the minimap."),
 		cur_show_fps,
 		func(on: bool) -> void:
 			if gm != null:
 				gm.call("set_show_fps", on)
 			_play(SFX_CHANGE))
 
+	body.custom_minimum_size = Vector2(sz.x - 14.0, y + 20.0)
+	body.size = body.custom_minimum_size
+
+func _add_toggle_row_to(parent: Control, rect: Rect2, label: String, desc: String, init_on: bool, on_toggle: Callable) -> float:
+	var card := Panel.new()
+	card.position = rect.position
+	card.size = rect.size
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_theme_stylebox_override("panel", _Theme.make_box(Color("#EBE3D3"), _Theme.INK, 2, _Theme.INK, Vector2(3.0, 3.0)))
+	parent.add_child(card)
+
+	var lbl := Label.new()
+	lbl.text = label
+	lbl.position = Vector2(18.0, 9.0)
+	lbl.size = Vector2(rect.size.x - 160.0, 24.0)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(lbl, 15, _Theme.INK, false, 0, _Theme.INK, true)
+	card.add_child(lbl)
+
+	var d_lbl := Label.new()
+	d_lbl.text = desc
+	d_lbl.position = Vector2(18.0, 33.0)
+	d_lbl.size = Vector2(rect.size.x - 160.0, 22.0)
+	d_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(d_lbl, 12, _Theme.CHARCOAL, false, 0, _Theme.INK, false)
+	card.add_child(d_lbl)
+
+	var state := [init_on]
+	var btn := _make_comic_button(Strings.t("common.on", "ON") if init_on else Strings.t("common.off", "OFF"), Vector2(106.0, 38.0),
+		_Theme.VERMILION if init_on else _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	btn.position = Vector2(rect.size.x - 124.0, (rect.size.y - 38.0) * 0.5)
+	btn.pressed.connect(func() -> void:
+		state[0] = not bool(state[0])
+		var on: bool = bool(state[0])
+		btn.text = Strings.t("common.on", "ON") if on else Strings.t("common.off", "OFF")
+		btn.add_theme_stylebox_override("normal", _Theme.make_box(_Theme.VERMILION if on else _Theme.CHARCOAL, _Theme.INK, 3, _Theme.INK, Vector2(3.0, 3.0)))
+		on_toggle.call(on))
+	card.add_child(btn)
+	return rect.position.y + rect.size.y
+
 # ---------------------------------------------------------------------------
 # Tab 4: LANGUAGE
 # ---------------------------------------------------------------------------
 
 func _build_language_tab(sz: Vector2) -> void:
-	var y: float = _add_tab_header(sz, "LANGUAGE", "Choose your preferred interface language. Untranslated keys fall back safely to English.")
+	var y: float = _add_tab_header(sz, Strings.t("settings.lang.header", "LANGUAGE"), Strings.t("settings.lang.sub", "Choose your preferred interface language. Untranslated keys fall back safely to English."))
 	var current_lang: String = str(_get_setting("language", "en"))
 	var pad_x: float = 28.0
 	var card_w: float = sz.x - pad_x * 2.0
 	var card_h: float = 104.0
 	var gap: float = 18.0
+	var langs: Array = _lang_defs()
 
-	for i in LANGUAGES.size():
-		var lang: Dictionary = LANGUAGES[i]
+	for i in langs.size():
+		var lang: Dictionary = langs[i]
 		var code: String = str(lang["code"])
 		var is_active: bool = (code == current_lang)
 
@@ -894,7 +1093,7 @@ func _build_language_tab(sz: Vector2) -> void:
 		card.add_child(pill)
 
 		var p_lbl := Label.new()
-		p_lbl.text = "ACTIVE" if is_active else "SELECT"
+		p_lbl.text = Strings.t("common.active", "ACTIVE") if is_active else Strings.t("common.select", "SELECT")
 		p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		p_lbl.size = pill.size
@@ -915,7 +1114,7 @@ func _select_language(code: String) -> void:
 	else:
 		TranslationServer.set_locale(code)
 	_play(SFX_CONFIRM)
-	_rebuild_tab_content(false)
+	_build()
 
 # ---------------------------------------------------------------------------
 # Navigation & Helpers
@@ -945,6 +1144,8 @@ func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
 	btn.size = sz
 	btn.custom_minimum_size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", font_px)

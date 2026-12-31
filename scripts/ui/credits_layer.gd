@@ -8,36 +8,35 @@ const BASE_SCROLL_SPEED := 58.0
 const FAST_MULT := 3.0
 const END_HOLD_SECONDS := 2.4
 
-const CREDITS_SECTIONS := [
-	{
-		"heading": "LEAD DEVELOPER & REMAKE MAINTAINER",
-		"entries": [
-			{"name": "WanXdOffc", "role": "Refactored Architecture, Modern UI/UX, Training Mode,\nAI Difficulty System, & Upcoming Story Mode"},
-		],
-	},
-	{
-		"heading": "ORIGINAL GAME CREATORS",
-		"entries": [
-			{"name": "Zakume", "role": "Original Creator of Naruto Senki (Cocos2d-x)"},
-			{"name": "RE (Real-RE)", "role": "Unofficial Engine Additions & Naruto Senki V2 Enhancements"},
-		],
-	},
-	{
-		"heading": "GODOT PORT & PREVIOUS CONTRIBUTORS",
-		"entries": [
-			{"name": "Cy", "role": "Original Godot 4.7 Port (Cysenki / Naruto Senki — Godot 4 Port)\n& Cocos2d-x Asset Conversion Pipeline"},
-		],
-	},
-	{
-		"heading": "PLUGINS & TOOLS",
-		"entries": [
-			{"name": "Roland Helmerichs", "role": "YATI (v1.7.1) — Tiled (.tmx) Map Importer Plugin for Godot"},
-			{"name": "Godot Engine 4.7", "role": "Open-Source Cross-Platform Game Engine"},
-		],
-	},
-]
-
-const DISCLAIMER_TEXT := "Naruto Senki is an individual, independent fan game made using resources strictly for non-commercial, educational, and entertainment purposes. All characters, images, music, and designs belong to their respective owners — Bandai Namco and Masashi Kishimoto. Unofficial engine additions are credited to Zakume and RE (Real-RE). No copyright infringement is intended."
+func _credits_sections() -> Array:
+	return [
+		{
+			"heading": Strings.t("credits.sec_lead", "LEAD DEVELOPER & REMAKE MAINTAINER"),
+			"entries": [
+				{"name": "WanXdOffc", "role": Strings.t("credits.role_wan", "Refactored Architecture, Modern UI/UX, Training Mode,\nAI Difficulty System, & Upcoming Story Mode")},
+			],
+		},
+		{
+			"heading": Strings.t("credits.sec_orig", "ORIGINAL GAME CREATORS"),
+			"entries": [
+				{"name": "Zakume", "role": Strings.t("credits.role_zakume", "Original Creator of Naruto Senki (Cocos2d-x)")},
+				{"name": "RE (Real-RE)", "role": Strings.t("credits.role_re", "Unofficial Engine Additions & Naruto Senki V2 Enhancements")},
+			],
+		},
+		{
+			"heading": Strings.t("credits.sec_port", "GODOT PORT & PREVIOUS CONTRIBUTORS"),
+			"entries": [
+				{"name": "Cy", "role": Strings.t("credits.role_cy", "Original Godot 4.7 Port (Cysenki / Naruto Senki — Godot 4 Port)\n& Cocos2d-x Asset Conversion Pipeline")},
+			],
+		},
+		{
+			"heading": Strings.t("credits.sec_tools", "PLUGINS & TOOLS"),
+			"entries": [
+				{"name": "Roland Helmerichs", "role": Strings.t("credits.role_yati", "YATI (v1.7.1) — Tiled (.tmx) Map Importer Plugin for Godot")},
+				{"name": "Godot Engine 4.7", "role": Strings.t("credits.role_godot", "Open-Source Cross-Platform Game Engine")},
+			],
+		},
+	]
 
 var _root: Control
 var _scroll_clip: Control
@@ -59,7 +58,14 @@ func _ready() -> void:
 	if audio != null:
 		audio.call("play_bgm", MUSIC)
 	_build()
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
 	get_viewport().size_changed.connect(_build)
+
+func _on_language_changed(_lang: String) -> void:
+	_build()
 
 func _vp() -> Vector2:
 	var sz: Vector2 = get_viewport().get_visible_rect().size
@@ -155,7 +161,7 @@ func _build() -> void:
 	_root.add_child(top_line)
 
 	var hdr := Label.new()
-	hdr.text = "CREDITS"
+	hdr.text = Strings.t("credits.header", "CREDITS")
 	_Theme.style_label(hdr, 34, _Theme.PAPER, true, 5, _Theme.VERMILION)
 	hdr.size = Vector2(vp.x, top_mask_h - 4.0)
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -180,7 +186,9 @@ func _build() -> void:
 	# Comic BACK button (top-left)
 	var back_btn := Button.new()
 	back_btn.name = "BackBtn"
-	back_btn.text = "◂  BACK"
+	back_btn.text = Strings.t("common.back", "◂  BACK")
+	back_btn.clip_text = true
+	back_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	back_btn.focus_mode = Control.FOCUS_NONE
 	back_btn.size = Vector2(138.0, 44.0)
 	back_btn.position = Vector2(46.0, 22.0)
@@ -197,7 +205,7 @@ func _build() -> void:
 	_root.add_child(back_btn)
 
 	# Bottom-right speed indicator badge
-	var speed_badge := _Theme.make_badge("HOLD CLICK / SPACE : 3X SPEED", _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, 11, Vector2(3.0, 3.0))
+	var speed_badge := _Theme.make_badge(Strings.t("credits.speed_idle", "HOLD CLICK / SPACE : 3X SPEED"), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, 11, Vector2(3.0, 3.0))
 	speed_badge.position = Vector2(vp.x - 300.0, vp.y - 48.0)
 	speed_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(speed_badge)
@@ -227,12 +235,13 @@ func _build_reel(clip_w: float) -> void:
 	var main_title := Label.new()
 	main_title.text = "NARUTO SENKI"
 	_Theme.style_label(main_title, 72, _Theme.PAPER, true, 8, _Theme.VERMILION)
+	main_title.add_theme_font_override("font", _Theme.display_font())
 	main_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	main_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reel.add_child(main_title)
 
 	var sub := Label.new()
-	sub.text = "SHINOBI BATTLE ARENA  //  STAFF & CREDITS"
+	sub.text = Strings.t("credits.sub", "SHINOBI BATTLE ARENA  //  STAFF & CREDITS")
 	_Theme.style_label(sub, 14, _Theme.OCHRE, false, 2, _Theme.INK, true)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -241,14 +250,14 @@ func _build_reel(clip_w: float) -> void:
 	_add_spacer(34.0)
 
 	# Credit sections
-	for sec in CREDITS_SECTIONS:
+	for sec in _credits_sections():
 		_add_section_header(str(sec["heading"]))
 		for entry in sec["entries"]:
 			_add_credit_entry(str(entry["name"]), str(entry["role"]))
 		_add_spacer(28.0)
 
 	# Disclaimer Box
-	_add_section_header("DISCLAIMER")
+	_add_section_header(Strings.t("credits.sec_disclaimer", "DISCLAIMER"))
 	var disc_wrap := CenterContainer.new()
 	disc_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reel.add_child(disc_wrap)
@@ -265,7 +274,7 @@ func _build_reel(clip_w: float) -> void:
 	disc_wrap.add_child(disc_panel)
 
 	var disc_lbl := Label.new()
-	disc_lbl.text = DISCLAIMER_TEXT
+	disc_lbl.text = Strings.t("credits.disclaimer", "Naruto Senki is an individual, independent fan game made using resources strictly for non-commercial, educational, and entertainment purposes. All characters, images, music, and designs belong to their respective owners — Bandai Namco and Masashi Kishimoto. Unofficial engine additions are credited to Zakume and RE (Real-RE). No copyright infringement is intended.")
 	_Theme.style_label(disc_lbl, 15, _Theme.PAPER, false, 0, _Theme.INK, false)
 	disc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	disc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -276,7 +285,7 @@ func _build_reel(clip_w: float) -> void:
 
 	# Closing Banner
 	_thank_lbl = Label.new()
-	_thank_lbl.text = "THANK YOU FOR PLAYING"
+	_thank_lbl.text = Strings.t("credits.thanks", "THANK YOU FOR PLAYING")
 	_Theme.style_label(_thank_lbl, 52, _Theme.OCHRE, true, 8, _Theme.INK)
 	_thank_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_thank_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -346,7 +355,7 @@ func _process(delta: float) -> void:
 		return
 	var fast: bool = _is_fast()
 	if is_instance_valid(_speed_badge_lbl):
-		var want_txt: String = "FAST FORWARD 3X  ▸▸" if fast else "HOLD CLICK / SPACE : 3X SPEED"
+		var want_txt: String = Strings.t("credits.speed_fast", "FAST FORWARD 3X  ▸▸") if fast else Strings.t("credits.speed_idle", "HOLD CLICK / SPACE : 3X SPEED")
 		if _speed_badge_lbl.text != want_txt:
 			_speed_badge_lbl.text = want_txt
 			_speed_badge_lbl.add_theme_color_override("font_color", _Theme.OCHRE if fast else _Theme.PAPER)
