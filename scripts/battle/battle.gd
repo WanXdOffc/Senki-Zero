@@ -16,6 +16,13 @@ var enemy: BattleCharacter = null
 var _camera: Camera2D = null
 var _cam_focus: BattleCharacter = null
 var _cam_focus_t := 0.0
+var _cam_base_zoom := 2.25
+var _cam_zoom_mult := 1.0
+var _cam_zoom_target := 1.0
+var _cam_zoom_hold := 0.0
+var _base_time_scale := 1.0
+var _hitstop_active := false
+var _hitstop_token := 0
 
 const TEAM_KONOHA := 1
 const TEAM_AKATSUKI := 2
@@ -80,6 +87,7 @@ func _enter_tree() -> void:
 	BattleContext.register(self)
 
 func _exit_tree() -> void:
+	_restore_time_scale(true)
 	BattleContext.clear(self)
 	UnitLoader.clear_cache()
 	var audio := get_node_or_null("/root/AudioManager")
@@ -209,6 +217,7 @@ func training_heal_reset() -> void:
 
 func _process(delta: float) -> void:
 	_tick_camera_focus(delta)
+	_tick_camera_smooth(delta)
 	if _finished:
 		return
 	_elapsed += delta
@@ -265,6 +274,8 @@ func elapsed_seconds() -> float:
 	return _elapsed
 
 func set_frozen(frozen: bool) -> void:
+	if frozen:
+		_restore_time_scale()
 	process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
 
 func team_score(team: int) -> int:
@@ -355,19 +366,14 @@ func _set_camera_zoom() -> void:
 	var cam := _camera
 	if cam == null:
 		return
-	var s := get_viewport().get_visible_rect().size.y / 320.0
-	cam.zoom = Vector2(s, s)
+	_cam_base_zoom = get_viewport().get_visible_rect().size.y / 320.0
+	cam.zoom = Vector2.ONE * (_cam_base_zoom * _cam_zoom_mult)
 
 func set_controlled_hero(hero: BattleCharacter) -> void:
 	if hero == null or not is_instance_valid(hero) or hero == player:
 		return
 	player = hero
 	if _camera != null and is_instance_valid(_camera):
-		var old_parent := _camera.get_parent()
-		if old_parent != null:
-			old_parent.remove_child(_camera)
-		hero.add_child(_camera)
-		_camera.position = Vector2.ZERO
 		_camera.make_current()
 	var h := _hud()
 	if h != null:
@@ -381,8 +387,6 @@ func focus_camera_on_caster(hero: BattleCharacter, duration := 6.0) -> void:
 	if _cam_focus == hero:
 		_cam_focus_t = maxf(_cam_focus_t, clampf(duration, 0.2, 10.0))
 		return
-	if _cam_focus != null and is_instance_valid(_cam_focus):
-		_attach_camera_to(player)
 	_cam_focus = hero
 	_cam_focus_t = clampf(duration, 0.2, 10.0)
 	_attach_camera_to(hero)
@@ -391,11 +395,6 @@ func _attach_camera_to(hero: BattleCharacter) -> void:
 	if _camera == null or not is_instance_valid(_camera) \
 			or hero == null or not is_instance_valid(hero):
 		return
-	var old_parent := _camera.get_parent()
-	if old_parent != null:
-		old_parent.remove_child(_camera)
-	hero.add_child(_camera)
-	_camera.position = Vector2.ZERO
 	_camera.make_current()
 
 func _restore_camera_focus() -> void:
@@ -403,6 +402,57 @@ func _restore_camera_focus() -> void:
 	_cam_focus_t = 0.0
 	if is_instance_valid(player):
 		_attach_camera_to(player)
+
+func _tick_camera_smooth(delta: float) -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	var target_node: BattleCharacter = _cam_focus if is_instance_valid(_cam_focus) else player
+	if target_node != null and is_instance_valid(target_node):
+		var alpha: float = 1.0 - exp(-12.0 * delta)
+		_camera.global_position = _camera.global_position.lerp(target_node.global_position, alpha)
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var zoom_fx_on: bool = gm == null or bool(gm.get("camera_zoom_fx"))
+	if not zoom_fx_on:
+		_cam_zoom_hold = 0.0
+		_cam_zoom_target = 1.0
+	if _cam_zoom_hold > 0.0:
+		_cam_zoom_hold = maxf(0.0, _cam_zoom_hold - delta)
+		if _cam_zoom_hold <= 0.0:
+			_cam_zoom_target = 1.0
+	if not is_equal_approx(_cam_zoom_mult, _cam_zoom_target):
+		var z_alpha: float = 1.0 - exp(-9.0 * delta)
+		_cam_zoom_mult = lerpf(_cam_zoom_mult, _cam_zoom_target, z_alpha)
+		if absf(_cam_zoom_mult - _cam_zoom_target) < 0.002:
+			_cam_zoom_mult = _cam_zoom_target
+		_camera.zoom = Vector2.ONE * (_cam_base_zoom * _cam_zoom_mult)
+
+func trigger_ougi_impact() -> void:
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var allow_stop: bool = gm != null and bool(gm.get("hit_stop"))
+	var allow_zoom: bool = gm != null and bool(gm.get("camera_zoom_fx"))
+	if allow_stop and not _hitstop_active and not _finished and not get_tree().paused:
+		_base_time_scale = maxf(0.25, Engine.time_scale)
+		_hitstop_active = true
+		_hitstop_token += 1
+		var my_token: int = _hitstop_token
+		Engine.time_scale = 0.05
+		var t: SceneTreeTimer = get_tree().create_timer(0.045, true, false, true)
+		t.timeout.connect(func() -> void:
+			if _hitstop_token == my_token:
+				Engine.time_scale = _base_time_scale
+				_hitstop_active = false)
+	if allow_zoom:
+		_cam_zoom_target = 1.06
+		_cam_zoom_hold = 0.22
+
+func _restore_time_scale(force_one: bool = false) -> void:
+	_hitstop_token += 1
+	_hitstop_active = false
+	if force_one:
+		_base_time_scale = 1.0
+		Engine.time_scale = 1.0
+	else:
+		Engine.time_scale = maxf(0.25, _base_time_scale)
 
 func _tick_camera_focus(delta: float) -> void:
 	if _cam_focus == null:
@@ -537,6 +587,7 @@ func _check_towers() -> void:
 func _end_match(winner_team: int) -> void:
 	if _finished or training_mode:
 		return
+	_restore_time_scale()
 	_finished = true
 	var won := winner_team == _player_team
 	var seconds := int(_elapsed)
@@ -634,3 +685,6 @@ func play_ougi_cutin(unit_name: String, unit_team: int, play_voice := true,
 
 func spawn_effect(effect_type: String, source: BattleCharacter) -> void:
 	_vfx.spawn_effect(effect_type, source)
+
+func spawn_afterimage_ghost(unit: BattleCharacter, tint: Color) -> void:
+	_vfx.spawn_afterimage_ghost(unit, tint)

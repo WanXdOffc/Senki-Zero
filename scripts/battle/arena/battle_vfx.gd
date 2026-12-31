@@ -1,7 +1,10 @@
 class_name BattleVfx
 extends RefCounted
 
+const MAX_AFTERIMAGES := 20
+
 var b: Node2D
+var _active_afterimages: int = 0
 var _ougi_layer: CanvasLayer = null
 var _ougi_blend: Polygon2D = null
 var _ougi_caster: Node2D = null
@@ -91,6 +94,48 @@ func spawn_coin_display(pos: Vector2, amount: int) -> void:
 	tw.tween_property(holder, "position:y", holder.position.y - 12.0, 0.5)
 	tw.tween_property(holder, "modulate:a", 0.0, 0.8)
 	tw.chain().tween_callback(holder.queue_free)
+
+func spawn_afterimage_ghost(unit: Node2D, tint: Color) -> void:
+	if unit == null or not is_instance_valid(unit):
+		return
+	var gm: Node = b.get_node_or_null("/root/GraphicsManager")
+	if gm != null and not bool(gm.get("afterimage")):
+		return
+	if _active_afterimages >= MAX_AFTERIMAGES:
+		return
+	var spr: AnimatedSprite2D = unit.get("sprite") as AnimatedSprite2D
+	if spr == null or spr.sprite_frames == null:
+		return
+	var anim: StringName = spr.animation
+	if not spr.sprite_frames.has_animation(anim):
+		return
+	var count: int = spr.sprite_frames.get_frame_count(anim)
+	if count <= 0:
+		return
+	var tex: Texture2D = spr.sprite_frames.get_frame_texture(anim, clampi(spr.frame, 0, count - 1))
+	if tex == null:
+		return
+
+	_active_afterimages += 1
+	var ghost := Sprite2D.new()
+	ghost.name = "AfterimageGhost"
+	ghost.texture = tex
+	ghost.centered = false
+	ghost.offset = spr.offset
+	ghost.flip_h = spr.flip_h
+	ghost.scale = spr.scale
+	ghost.global_position = unit.global_position
+	ghost.modulate = Color(tint.r, tint.g, tint.b, 0.52)
+	ghost.z_index = unit.z_index - 1
+	ghost.add_to_group("vfx")
+	b.add_child(ghost)
+
+	var tw: Tween = ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(func() -> void:
+		_active_afterimages = maxi(0, _active_afterimages - 1)
+		if is_instance_valid(ghost):
+			ghost.queue_free())
 
 func spawn_effect(effect_type: String, source: Node2D) -> void:
 	var spec: Dictionary = EffectDefs.resolve(effect_type)

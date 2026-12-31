@@ -329,6 +329,8 @@ func do_jump(forward: bool) -> void:
 	u._arc_kind = "jump"
 	u._arc_active = true
 	u._arc_freeze_t = 0.0
+	if u.has_method("trigger_squash_stretch"):
+		u.call("trigger_squash_stretch", Vector2(0.92, 1.09))
 
 func change_action() -> void:
 	var spec: Dictionary = BattleOverrides.change_action(str(u.unit_name), int(u._skill_change_buff))

@@ -5,6 +5,7 @@ const _UnitAI := preload("res://scripts/battle/unit/unit_ai.gd")
 const _UnitCombat := preload("res://scripts/battle/unit/unit_combat.gd")
 const _UnitStats := preload("res://scripts/battle/unit/unit_stats.gd")
 const _UnitTimeline := preload("res://scripts/battle/unit/unit_timeline.gd")
+const _HIT_FLASH_SHADER := preload("res://assets/shaders/battle/hit_flash.gdshader")
 
 signal health_changed(hp: int, max_hp: int)
 signal chakra_changed(chakra: float, max_chakra: float)
@@ -97,6 +98,10 @@ var max_chakra: float = 100.0
 var chakra_regen_bonus: float = 0.0
 var _no_chakra_sfx_t: float = 0.0
 var _base_fx_t: float = 0.0
+var _flash_mat: ShaderMaterial = null
+var _flash_t: float = 0.0
+var _flash_dur: float = 0.07
+var _afterimage_cd: float = 0.0
 var coin := 50
 var kill_num := 0
 var dead_num := 0
@@ -326,6 +331,11 @@ func _ready() -> void:
 		if not sprite.animation_changed.is_connected(_sync_sprite_offset):
 			sprite.animation_changed.connect(_sync_sprite_offset)
 		_sync_sprite_offset()
+		if role in ["Hero", "Clone", "Mon", "Frog", "Tower"] and sprite.material == null:
+			_flash_mat = ShaderMaterial.new()
+			_flash_mat.shader = _HIT_FLASH_SHADER
+			_flash_mat.set_shader_parameter("flash_amount", 0.0)
+			sprite.material = _flash_mat
 
 	_parse_stats()
 	hp = max_hp
@@ -343,6 +353,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_inside_tree():
 		return
+	_tick_visual_juice(delta)
 	_stats.tick_timers(delta)
 	_stats.update_healing_flag()
 	if is_player and not ai_enabled:
@@ -446,6 +457,7 @@ func _process_arc(delta: float) -> void:
 		_on_arc_done()
 
 func _on_arc_done() -> void:
+	trigger_squash_stretch(Vector2(1.10, 0.90))
 	if _arc_kind == "float":
 		_combat.knockdown()
 	elif _arc_kind == "jump":
@@ -454,6 +466,52 @@ func _on_arc_done() -> void:
 		else:
 			state = St.IDLE
 			_play_loop(idle_action)
+
+func trigger_hit_flash(duration: float = 0.07) -> void:
+	if _flash_mat == null:
+		return
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and not bool(gm.get("hit_flash")):
+		return
+	_flash_dur = maxf(0.01, duration)
+	_flash_t = _flash_dur
+	_flash_mat.set_shader_parameter("flash_amount", 0.85)
+
+func trigger_squash_stretch(target_scale: Vector2) -> void:
+	if sprite == null:
+		return
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and not bool(gm.get("squash_stretch")):
+		return
+	sprite.scale = target_scale
+
+func _tick_visual_juice(delta: float) -> void:
+	if _flash_t > 0.0:
+		_flash_t = maxf(0.0, _flash_t - delta)
+		if _flash_mat != null:
+			_flash_mat.set_shader_parameter("flash_amount", (_flash_t / _flash_dur) * 0.85 if _flash_t > 0.0 else 0.0)
+	if sprite != null and sprite.scale != Vector2.ONE:
+		var gm: Node = get_node_or_null("/root/GraphicsManager")
+		if gm != null and not bool(gm.get("squash_stretch")):
+			sprite.scale = Vector2.ONE
+		else:
+			var a: float = 1.0 - exp(-16.0 * delta)
+			sprite.scale = sprite.scale.lerp(Vector2.ONE, a)
+			if sprite.scale.distance_to(Vector2.ONE) < 0.005:
+				sprite.scale = Vector2.ONE
+	if _afterimage_cd > 0.0:
+		_afterimage_cd = maxf(0.0, _afterimage_cd - delta)
+	elif role == "Hero" and not is_dead and is_shown:
+		var gm: Node = get_node_or_null("/root/GraphicsManager")
+		if gm != null and bool(gm.get("afterimage")):
+			var is_fast_move: bool = _move_t > 0.0 and absf(_move_vel.x) >= 180.0
+			var is_ougi_or_jump: bool = state in [St.JUMP, St.OATTACK, St.O2ATTACK]
+			if is_fast_move or is_ougi_or_jump:
+				_afterimage_cd = 0.05
+				var battle: Node = BattleContext.battle()
+				if battle != null and battle.has_method("spawn_afterimage_ghost"):
+					var tint: Color = Color("#F2A900") if state in [St.OATTACK, St.O2ATTACK] else (Color("#1E88E5") if team == 1 else Color("#D92B2B"))
+					battle.call("spawn_afterimage_ghost", self, tint)
 
 func _handle_input(delta: float) -> void:
 	if is_dead:

@@ -382,6 +382,16 @@ func apply_damage(attacker: Node2D, override_value: int = -1, effect_override: S
 
 	real = maxi(real, 0)
 	u.set_hp(int(u.hp) - real)
+	if real > 0:
+		if u.has_method("trigger_hit_flash"):
+			u.call("trigger_hit_flash", 0.07)
+		if str(u.role) == "Hero":
+			var is_ougi_hit: bool = (int(attacker.state) == St.OATTACK or int(attacker.state) == St.O2ATTACK) \
+				or (atk_owner != null and (int(atk_owner.state) == St.OATTACK or int(atk_owner.state) == St.O2ATTACK))
+			if is_ougi_hit:
+				var battle_node: Node = BattleContext.battle()
+				if battle_node != null and battle_node.has_method("trigger_ougi_impact"):
+					battle_node.call("trigger_ougi_impact")
 	if atk_owner != null and str(u.role) != "Bullet":
 		atk_owner.total_damage = int(atk_owner.total_damage) + real
 	if real > 0 and str(u.role) != "Bullet" and bool(attacker.is_player_owned()):

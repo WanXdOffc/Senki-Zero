@@ -16,7 +16,7 @@ enum TabId { SOUND, CONTROL, GRAPHICS, LANGUAGE }
 const TABS := [
 	{"id": TabId.SOUND, "title": "SOUND", "sub": "AUDIO & VOICE"},
 	{"id": TabId.CONTROL, "title": "CONTROL", "sub": "HUD & KEYBOARD"},
-	{"id": TabId.GRAPHICS, "title": "GRAPHICS", "sub": "COMING SOON"},
+	{"id": TabId.GRAPHICS, "title": "GRAPHICS", "sub": "PRESET & FPS"},
 	{"id": TabId.LANGUAGE, "title": "LANGUAGE", "sub": "EN • ID • 中文"},
 ]
 
@@ -686,74 +686,154 @@ func _close_reset_confirm() -> void:
 	_confirm_overlay = null
 
 # ---------------------------------------------------------------------------
-# Tab 3: GRAPHICS (Coming Soon)
+# Tab 3: GRAPHICS (Preset, Target FPS, Smooth Motion, FPS Counter)
 # ---------------------------------------------------------------------------
 
 func _build_graphics_tab(sz: Vector2) -> void:
-	var y: float = _add_tab_header(sz, "GRAPHICS & DISPLAY", "Visual quality and frame rate options.")
-	var pw: float = sz.x - 96.0
-	var ph: float = sz.y - y - 56.0
-	var box := Panel.new()
-	box.position = Vector2(48.0, y + 18.0)
-	box.size = Vector2(pw, ph)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 4, _Theme.OCHRE, Vector2(6.0, 6.0)))
-	_content_box.add_child(box)
+	var y: float = _add_tab_header(sz, "GRAPHICS & PERFORMANCE", "Tune visual effects, frame rate cap, and smooth 2D motion.")
+	var pad_x: float = 28.0
+	var row_w: float = sz.x - pad_x * 2.0
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var cur_preset: String = str(gm.get("preset")) if gm != null else "hd"
+	var cur_fps: int = int(gm.get("target_fps")) if gm != null else 60
+	var cur_smooth: bool = bool(gm.get("smooth_motion")) if gm != null else true
+	var cur_show_fps: bool = bool(gm.get("show_fps")) if gm != null else false
 
-	var stripe := ColorRect.new()
-	stripe.color = _Theme.VERMILION
-	stripe.position = Vector2(4.0, 4.0)
-	stripe.size = Vector2(pw - 8.0, 38.0)
-	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(stripe)
+	# Section 1: Quality Preset (LOW / MEDIUM / HD)
+	var p_lbl := Label.new()
+	p_lbl.text = "QUALITY PRESET"
+	p_lbl.position = Vector2(pad_x, y)
+	p_lbl.size = Vector2(row_w, 22.0)
+	p_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(p_lbl, 13, _Theme.INK, false, 0, _Theme.INK, true)
+	_content_box.add_child(p_lbl)
 
-	var st_lbl := Label.new()
-	st_lbl.text = "UNDER DEVELOPMENT"
-	st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	st_lbl.size = stripe.size
-	st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_Theme.style_label(st_lbl, 13, _Theme.PAPER, false, 0, _Theme.INK, true)
-	stripe.add_child(st_lbl)
+	var preset_defs := [
+		{"id": "low", "title": "LOW", "sub": "BATTERY SAVER"},
+		{"id": "medium", "title": "MEDIUM", "sub": "BALANCED"},
+		{"id": "hd", "title": "HD", "sub": "FULL VISUALS"},
+	]
+	var p_gap: float = 14.0
+	var p_w: float = (row_w - p_gap * 2.0) / 3.0
+	var p_h: float = 70.0
+	y += 26.0
+	for i in preset_defs.size():
+		var pd: Dictionary = preset_defs[i]
+		var pid: String = str(pd["id"])
+		var is_sel: bool = (pid == cur_preset)
+		var card := Panel.new()
+		card.position = Vector2(pad_x + float(i) * (p_w + p_gap), y)
+		card.size = Vector2(p_w, p_h)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.add_theme_stylebox_override("panel", _Theme.make_box(
+			_Theme.VERMILION if is_sel else Color("#EBE3D3"),
+			_Theme.INK, 3, _Theme.INK, Vector2(3.0, 3.0)))
+		_content_box.add_child(card)
 
-	var ttl := Label.new()
-	ttl.text = "COMING SOON"
-	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ttl.position = Vector2(20.0, 86.0)
-	ttl.size = Vector2(pw - 40.0, 62.0)
-	ttl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_Theme.style_label(ttl, 48, _Theme.OCHRE, true, 4, _Theme.INK)
-	box.add_child(ttl)
+		var bar := ColorRect.new()
+		bar.color = _Theme.OCHRE if is_sel else _Theme.INK
+		bar.position = Vector2(3.0, 3.0)
+		bar.size = Vector2(8.0, p_h - 6.0)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(bar)
 
-	var desc := Label.new()
-	desc.text = "Graphics options including FPS limit (60 / 120 FPS), visual effect quality, and display mode settings will arrive in a future update."
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.position = Vector2(48.0, 162.0)
-	desc.size = Vector2(pw - 96.0, 74.0)
-	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_Theme.style_label(desc, 16, _Theme.PAPER, false, 0, _Theme.INK, false)
-	box.add_child(desc)
+		var t_lbl := Label.new()
+		t_lbl.text = str(pd["title"])
+		t_lbl.position = Vector2(22.0, 10.0)
+		t_lbl.size = Vector2(p_w - 30.0, 30.0)
+		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(t_lbl, 22, _Theme.PAPER if is_sel else _Theme.INK, true, 0, _Theme.INK)
+		card.add_child(t_lbl)
 
-	var badges := ["60 / 120 FPS LIMIT", "VFX QUALITY", "DISPLAY & SCREEN"]
-	var gap: float = 16.0
-	var bw: float = (pw - 96.0 - gap * 2.0) / 3.0
-	for i in 3:
-		var b_panel := Panel.new()
-		b_panel.position = Vector2(48.0 + i * (bw + gap), ph - 96.0)
-		b_panel.size = Vector2(bw, 48.0)
-		b_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b_panel.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, _Theme.OCHRE, 2, _Theme.INK, Vector2.ZERO))
-		box.add_child(b_panel)
+		var s_lbl := Label.new()
+		s_lbl.text = str(pd["sub"])
+		s_lbl.position = Vector2(22.0, 42.0)
+		s_lbl.size = Vector2(p_w - 30.0, 18.0)
+		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(s_lbl, 11, _Theme.OCHRE if is_sel else _Theme.CHARCOAL, false, 0, _Theme.INK, true)
+		card.add_child(s_lbl)
 
-		var bl := Label.new()
-		bl.text = badges[i]
-		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		bl.size = b_panel.size
-		bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_Theme.style_label(bl, 12, _Theme.OCHRE, false, 0, _Theme.INK, true)
-		b_panel.add_child(bl)
+		card.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				get_viewport().set_input_as_handled()
+				if gm != null:
+					gm.call("set_preset", pid)
+				_play(SFX_CONFIRM)
+				_rebuild_tab_content(false))
+
+	# Preset summary box
+	y += p_h + 10.0
+	var info_box := Panel.new()
+	info_box.position = Vector2(pad_x, y)
+	info_box.size = Vector2(row_w, 54.0)
+	info_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_box.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, _Theme.INK, 2, _Theme.OCHRE, Vector2(3.0, 3.0)))
+	_content_box.add_child(info_box)
+
+	var sum_text: String = str(gm.call("preset_summary", cur_preset)) if gm != null else ""
+	var sum_lbl := Label.new()
+	sum_lbl.text = sum_text
+	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sum_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sum_lbl.position = Vector2(14.0, 4.0)
+	sum_lbl.size = Vector2(row_w - 28.0, 46.0)
+	sum_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(sum_lbl, 12, _Theme.PAPER, false, 0, _Theme.INK, false)
+	info_box.add_child(sum_lbl)
+
+	# Section 2: Target FPS (30 / 60 / 120 / MAX)
+	y += 70.0
+	var f_lbl := Label.new()
+	f_lbl.text = "TARGET FPS"
+	f_lbl.position = Vector2(pad_x, y)
+	f_lbl.size = Vector2(row_w, 22.0)
+	f_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(f_lbl, 13, _Theme.INK, false, 0, _Theme.INK, true)
+	_content_box.add_child(f_lbl)
+
+	y += 26.0
+	var fps_defs := [
+		{"val": 30, "label": "30 FPS"},
+		{"val": 60, "label": "60 FPS"},
+		{"val": 120, "label": "120 FPS"},
+		{"val": 0, "label": "MAX"},
+	]
+	var f_gap: float = 12.0
+	var f_w: float = (row_w - f_gap * 3.0) / 4.0
+	for i in fps_defs.size():
+		var fd: Dictionary = fps_defs[i]
+		var f_val: int = int(fd["val"])
+		var is_sel: bool = (f_val == cur_fps)
+		var btn := _make_comic_button(str(fd["label"]), Vector2(f_w, 46.0),
+			_Theme.VERMILION if is_sel else Color("#EBE3D3"),
+			_Theme.PAPER if is_sel else _Theme.INK,
+			_Theme.OCHRE, _Theme.INK, 14)
+		btn.position = Vector2(pad_x + float(i) * (f_w + f_gap), y)
+		btn.pressed.connect(func() -> void:
+			if gm != null:
+				gm.call("set_target_fps", f_val)
+			_play(SFX_CHANGE)
+			_rebuild_tab_content(false))
+		_content_box.add_child(btn)
+
+	# Section 3 & 4: Smooth Motion & Show FPS Counter
+	y += 64.0
+	y = _add_toggle_row(Rect2(pad_x, y, row_w, 66.0), "SMOOTH MOTION",
+		"2D physics interpolation for smoother character & camera movement on 60–120Hz displays.",
+		cur_smooth,
+		func(on: bool) -> void:
+			if gm != null:
+				gm.call("set_smooth_motion", on)
+			_play(SFX_CHANGE))
+
+	_add_toggle_row(Rect2(pad_x, y + 12.0, row_w, 66.0), "SHOW FPS COUNTER",
+		"Display a compact live FPS badge in the top-right corner.",
+		cur_show_fps,
+		func(on: bool) -> void:
+			if gm != null:
+				gm.call("set_show_fps", on)
+			_play(SFX_CHANGE))
 
 # ---------------------------------------------------------------------------
 # Tab 4: LANGUAGE
