@@ -86,7 +86,8 @@ static func _kage_frame_width(owner: Node2D) -> float:
 			and owner.sprite.sprite_frames.has_animation(owner._action):
 		var tex: Texture2D = owner.sprite.sprite_frames.get_frame_texture(owner._action, owner.sprite.frame)
 		if tex != null:
-			return float(tex.get_width())
+			var sc: float = maxf(1.0, float(owner._hd_scale))
+			return float(tex.get_width()) / sc
 	return 51.0
 
 static func _kage_capture_target(owner: Node2D) -> Node2D:

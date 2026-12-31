@@ -45,7 +45,9 @@ func apply(spec: Dictionary) -> void:
 	if _anchor_bottom:
 		_sync_bottom_anchor()
 		frame_changed.connect(_sync_bottom_anchor)
-	scale = Vector2.ONE * float(spec.get("scale", 1.0))
+	var k: float = HdAssets.atlas_scale(atlas)
+	scale = Vector2.ONE * (float(spec.get("scale", 1.0)) / k)
+	texture_filter = HdAssets.desired_filter(get_node_or_null("/root/GraphicsManager"), true)
 	if bool(spec.get("random_rotation", false)):
 		rotation = deg_to_rad(randf_range(10.0, 40.0))
 	z_index = int(spec.get("z", 300))

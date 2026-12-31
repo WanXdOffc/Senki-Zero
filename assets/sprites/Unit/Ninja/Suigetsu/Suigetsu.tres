@@ -4,451 +4,451 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1"]
 atlas = ExtResource("1")
-region = Rect2(2636, 154, 50, 65)
+region = Rect2(440, 1848, 100, 130)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_2"]
 atlas = ExtResource("1")
-region = Rect2(2688, 154, 49, 65)
+region = Rect2(544, 1848, 98, 130)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_3"]
 atlas = ExtResource("1")
-region = Rect2(2739, 154, 48, 65)
+region = Rect2(748, 1848, 96, 130)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_4"]
 atlas = ExtResource("1")
-region = Rect2(2789, 154, 49, 65)
+region = Rect2(646, 1848, 98, 130)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_5"]
 atlas = ExtResource("1")
-region = Rect2(3628, 154, 60, 57)
+region = Rect2(1320, 1986, 120, 114)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6"]
 atlas = ExtResource("1")
-region = Rect2(3690, 154, 60, 57)
+region = Rect2(4, 2108, 120, 114)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7"]
 atlas = ExtResource("1")
-region = Rect2(3752, 154, 64, 57)
+region = Rect2(802, 1986, 128, 114)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_8"]
 atlas = ExtResource("1")
-region = Rect2(3818, 154, 61, 57)
+region = Rect2(1194, 1986, 122, 114)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_9"]
 atlas = ExtResource("1")
-region = Rect2(3881, 154, 63, 57)
+region = Rect2(934, 1986, 126, 114)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_10"]
 atlas = ExtResource("1")
-region = Rect2(3946, 154, 63, 57)
+region = Rect2(1064, 1986, 126, 114)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_11"]
 atlas = ExtResource("1")
-region = Rect2(1186, 154, 41, 73)
+region = Rect2(684, 1548, 82, 146)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_12"]
 atlas = ExtResource("1")
-region = Rect2(1229, 154, 61, 73)
+region = Rect2(558, 1548, 122, 146)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_13"]
 atlas = ExtResource("1")
-region = Rect2(1292, 154, 80, 73)
+region = Rect2(394, 1548, 160, 146)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_14"]
 atlas = ExtResource("1")
-region = Rect2(2944, 154, 49, 59)
+region = Rect2(598, 1986, 98, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_15"]
 atlas = ExtResource("1")
-region = Rect2(2995, 154, 80, 59)
+region = Rect2(4, 1986, 160, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_16"]
 atlas = ExtResource("1")
-region = Rect2(3077, 154, 79, 59)
+region = Rect2(168, 1986, 158, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_17"]
 atlas = ExtResource("1")
-region = Rect2(3158, 154, 81, 59)
+region = Rect2(1354, 1848, 162, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_18"]
 atlas = ExtResource("1")
-region = Rect2(3241, 154, 71, 59)
+region = Rect2(330, 1986, 142, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_19"]
 atlas = ExtResource("1")
-region = Rect2(3314, 154, 59, 59)
+region = Rect2(476, 1986, 118, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_20"]
 atlas = ExtResource("1")
-region = Rect2(3375, 154, 49, 59)
+region = Rect2(700, 1986, 98, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_21"]
 atlas = ExtResource("1")
-region = Rect2(334, 240, 59, 49)
+region = Rect2(902, 2108, 118, 98)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_22"]
 atlas = ExtResource("1")
-region = Rect2(728, 240, 70, 42)
+region = Rect2(366, 2226, 140, 84)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_23"]
 atlas = ExtResource("1")
-region = Rect2(547, 240, 74, 43)
+region = Rect2(214, 2226, 148, 86)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_24"]
 atlas = ExtResource("1")
-region = Rect2(2995, 154, 80, 59)
+region = Rect2(4, 1986, 160, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_25"]
 atlas = ExtResource("1")
-region = Rect2(3077, 154, 79, 59)
+region = Rect2(168, 1986, 158, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_26"]
 atlas = ExtResource("1")
-region = Rect2(339, 154, 49, 78)
+region = Rect2(1410, 1378, 98, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_27"]
 atlas = ExtResource("1")
-region = Rect2(390, 154, 51, 78)
+region = Rect2(1094, 1378, 102, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_28"]
 atlas = ExtResource("1")
-region = Rect2(443, 154, 81, 78)
+region = Rect2(208, 1378, 162, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_29"]
 atlas = ExtResource("1")
-region = Rect2(526, 154, 67, 78)
+region = Rect2(690, 1378, 134, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_30"]
 atlas = ExtResource("1")
-region = Rect2(595, 154, 63, 78)
+region = Rect2(964, 1378, 126, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_31"]
 atlas = ExtResource("1")
-region = Rect2(4011, 154, 53, 55)
+region = Rect2(330, 2108, 106, 110)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_32"]
 atlas = ExtResource("1")
-region = Rect2(2893, 154, 49, 61)
+region = Rect2(848, 1848, 98, 122)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_33"]
 atlas = ExtResource("1")
-region = Rect2(2840, 154, 51, 65)
+region = Rect2(334, 1848, 102, 130)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_34"]
 atlas = ExtResource("1")
-region = Rect2(3432, 2, 57, 93)
+region = Rect2(1108, 1002, 114, 186)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_35"]
 atlas = ExtResource("1")
-region = Rect2(1644, 2, 54, 107)
+region = Rect2(796, 570, 108, 214)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_36"]
 atlas = ExtResource("1")
-region = Rect2(1439, 154, 49, 71)
+region = Rect2(1392, 1548, 98, 142)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_37"]
 atlas = ExtResource("1")
-region = Rect2(1490, 154, 58, 71)
+region = Rect2(1272, 1548, 116, 142)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_38"]
 atlas = ExtResource("1")
-region = Rect2(1550, 154, 83, 71)
+region = Rect2(1102, 1548, 166, 142)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_39"]
 atlas = ExtResource("1")
-region = Rect2(1635, 154, 99, 71)
+region = Rect2(900, 1548, 198, 142)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_40"]
 atlas = ExtResource("1")
-region = Rect2(1736, 154, 44, 71)
+region = Rect2(4, 1702, 88, 142)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_41"]
 atlas = ExtResource("1")
-region = Rect2(1826, 154, 65, 69)
+region = Rect2(640, 1702, 130, 138)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_42"]
 atlas = ExtResource("1")
-region = Rect2(1893, 154, 81, 69)
+region = Rect2(474, 1702, 162, 138)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_43"]
 atlas = ExtResource("1")
-region = Rect2(1976, 154, 143, 69)
+region = Rect2(184, 1702, 286, 138)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_44"]
 atlas = ExtResource("1")
-region = Rect2(1976, 154, 143, 69)
+region = Rect2(184, 1702, 286, 138)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_45"]
 atlas = ExtResource("1")
-region = Rect2(1823, 2, 150, 102)
+region = Rect2(908, 570, 300, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_46"]
 atlas = ExtResource("1")
-region = Rect2(1975, 2, 150, 102)
+region = Rect2(1212, 570, 300, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_47"]
 atlas = ExtResource("1")
-region = Rect2(2127, 2, 150, 102)
+region = Rect2(4, 794, 300, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_48"]
 atlas = ExtResource("1")
-region = Rect2(2279, 2, 150, 102)
+region = Rect2(308, 794, 300, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_49"]
 atlas = ExtResource("1")
-region = Rect2(2431, 2, 150, 102)
+region = Rect2(612, 794, 300, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_50"]
 atlas = ExtResource("1")
-region = Rect2(2583, 2, 150, 102)
+region = Rect2(916, 794, 300, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_51"]
 atlas = ExtResource("1")
-region = Rect2(660, 154, 51, 78)
+region = Rect2(1200, 1378, 102, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_52"]
 atlas = ExtResource("1")
-region = Rect2(713, 154, 50, 78)
+region = Rect2(1306, 1378, 100, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_53"]
 atlas = ExtResource("1")
-region = Rect2(765, 154, 66, 78)
+region = Rect2(828, 1378, 132, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_54"]
 atlas = ExtResource("1")
-region = Rect2(833, 154, 77, 78)
+region = Rect2(374, 1378, 154, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_55"]
 atlas = ExtResource("1")
-region = Rect2(80, 154, 49, 83)
+region = Rect2(1394, 1200, 98, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_56"]
 atlas = ExtResource("1")
-region = Rect2(131, 154, 49, 83)
+region = Rect2(4, 1378, 98, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_57"]
 atlas = ExtResource("1")
-region = Rect2(182, 154, 49, 83)
+region = Rect2(106, 1378, 98, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_58"]
 atlas = ExtResource("1")
-region = Rect2(233, 154, 50, 83)
+region = Rect2(1290, 1200, 100, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_59"]
 atlas = ExtResource("1")
-region = Rect2(131, 154, 49, 83)
+region = Rect2(4, 1378, 98, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_60"]
 atlas = ExtResource("1")
-region = Rect2(182, 154, 49, 83)
+region = Rect2(106, 1378, 98, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_61"]
 atlas = ExtResource("1")
-region = Rect2(233, 154, 50, 83)
+region = Rect2(1290, 1200, 100, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_62"]
 atlas = ExtResource("1")
-region = Rect2(131, 154, 49, 83)
+region = Rect2(4, 1378, 98, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_63"]
 atlas = ExtResource("1")
-region = Rect2(285, 154, 52, 83)
+region = Rect2(1182, 1200, 104, 166)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_64"]
 atlas = ExtResource("1")
-region = Rect2(3546, 2, 32, 87)
+region = Rect2(730, 1200, 64, 174)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_65"]
 atlas = ExtResource("1")
-region = Rect2(3580, 2, 86, 87)
+region = Rect2(224, 1200, 172, 174)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_66"]
 atlas = ExtResource("1")
-region = Rect2(3668, 2, 86, 87)
+region = Rect2(400, 1200, 172, 174)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_67"]
 atlas = ExtResource("1")
-region = Rect2(2880, 2, 73, 97)
+region = Rect2(4, 1002, 146, 194)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_68"]
 atlas = ExtResource("1")
-region = Rect2(2, 2, 250, 150)
+region = Rect2(4, 4, 500, 300)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_69"]
 atlas = ExtResource("1")
-region = Rect2(1371, 2, 224, 110)
+region = Rect2(4, 570, 448, 220)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_70"]
 atlas = ExtResource("1")
-region = Rect2(3426, 154, 200, 59)
+region = Rect2(950, 1848, 400, 118)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_71"]
 atlas = ExtResource("1")
-region = Rect2(395, 240, 150, 46)
+region = Rect2(1024, 2108, 300, 92)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_72"]
 atlas = ExtResource("1")
-region = Rect2(2121, 154, 57, 68)
+region = Rect2(1356, 1702, 114, 136)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_73"]
 atlas = ExtResource("1")
-region = Rect2(2180, 154, 97, 68)
+region = Rect2(1022, 1702, 194, 136)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_74"]
 atlas = ExtResource("1")
-region = Rect2(2279, 154, 122, 68)
+region = Rect2(774, 1702, 244, 136)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_75"]
 atlas = ExtResource("1")
-region = Rect2(2403, 154, 66, 68)
+region = Rect2(1220, 1702, 132, 136)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_76"]
 atlas = ExtResource("1")
-region = Rect2(2511, 154, 84, 67)
+region = Rect2(4, 1848, 168, 134)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_77"]
 atlas = ExtResource("1")
-region = Rect2(2, 240, 99, 55)
+region = Rect2(128, 2108, 198, 110)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_78"]
 atlas = ExtResource("1")
-region = Rect2(1700, 2, 121, 107)
+region = Rect2(550, 570, 242, 214)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_79"]
 atlas = ExtResource("1")
-region = Rect2(1125, 2, 96, 116)
+region = Rect2(1046, 308, 192, 232)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_80"]
 atlas = ExtResource("1")
-region = Rect2(2735, 2, 79, 102)
+region = Rect2(1220, 794, 158, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_81"]
 atlas = ExtResource("1")
-region = Rect2(2, 154, 76, 84)
+region = Rect2(1026, 1200, 152, 168)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_82"]
 atlas = ExtResource("1")
-region = Rect2(2816, 2, 62, 102)
+region = Rect2(1382, 794, 124, 204)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_83"]
 atlas = ExtResource("1")
-region = Rect2(862, 2, 133, 122)
+region = Rect2(224, 308, 266, 244)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_84"]
 atlas = ExtResource("1")
-region = Rect2(1597, 2, 45, 109)
+region = Rect2(456, 570, 90, 218)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_85"]
 atlas = ExtResource("1")
-region = Rect2(3943, 2, 54, 85)
+region = Rect2(914, 1200, 108, 170)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_86"]
 atlas = ExtResource("1")
-region = Rect2(3756, 2, 75, 87)
+region = Rect2(576, 1200, 150, 174)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_87"]
 atlas = ExtResource("1")
-region = Rect2(3833, 2, 108, 87)
+region = Rect2(4, 1200, 216, 174)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_88"]
 atlas = ExtResource("1")
-region = Rect2(3999, 2, 56, 85)
+region = Rect2(798, 1200, 112, 170)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_89"]
 atlas = ExtResource("1")
-region = Rect2(2597, 154, 37, 67)
+region = Rect2(256, 1848, 74, 134)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_90"]
 atlas = ExtResource("1")
-region = Rect2(991, 154, 63, 75)
+region = Rect2(4, 1548, 126, 150)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_91"]
 atlas = ExtResource("1")
-region = Rect2(1374, 154, 63, 72)
+region = Rect2(770, 1548, 126, 144)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_92"]
 atlas = ExtResource("1")
-region = Rect2(240, 240, 92, 52)
+region = Rect2(714, 2108, 184, 104)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_93"]
 atlas = ExtResource("1")
-region = Rect2(3491, 2, 53, 93)
+region = Rect2(1226, 1002, 106, 186)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_94"]
 atlas = ExtResource("1")
-region = Rect2(145, 240, 93, 53)
+region = Rect2(524, 2108, 186, 106)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_95"]
 atlas = ExtResource("1")
-region = Rect2(1223, 2, 146, 116)
+region = Rect2(750, 308, 292, 232)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_96"]
 atlas = ExtResource("1")
-region = Rect2(997, 2, 126, 118)
+region = Rect2(494, 308, 252, 236)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_97"]
 atlas = ExtResource("1")
-region = Rect2(1056, 154, 128, 74)
+region = Rect2(134, 1548, 256, 148)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_98"]
 atlas = ExtResource("1")
-region = Rect2(2955, 2, 157, 94)
+region = Rect2(154, 1002, 314, 188)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_99"]
 atlas = ExtResource("1")
-region = Rect2(3114, 2, 157, 94)
+region = Rect2(472, 1002, 314, 188)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_100"]
 atlas = ExtResource("1")
-region = Rect2(3273, 2, 157, 94)
+region = Rect2(790, 1002, 314, 188)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_101"]
 atlas = ExtResource("1")
-region = Rect2(800, 240, 88, 11)
+region = Rect2(510, 2226, 176, 22)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_102"]
 atlas = ExtResource("1")
-region = Rect2(800, 240, 88, 11)
+region = Rect2(510, 2226, 176, 22)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_103"]
 atlas = ExtResource("1")
-region = Rect2(912, 154, 77, 78)
+region = Rect2(532, 1378, 154, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_104"]
 atlas = ExtResource("1")
-region = Rect2(833, 154, 77, 78)
+region = Rect2(374, 1378, 154, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_105"]
 atlas = ExtResource("1")
-region = Rect2(912, 154, 77, 78)
+region = Rect2(532, 1378, 154, 156)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_106"]
 atlas = ExtResource("1")
-region = Rect2(800, 240, 88, 11)
+region = Rect2(510, 2226, 176, 22)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_107"]
 atlas = ExtResource("1")
-region = Rect2(254, 2, 108, 129)
+region = Rect2(4, 308, 216, 258)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_108"]
 atlas = ExtResource("1")
-region = Rect2(364, 2, 164, 129)
+region = Rect2(508, 4, 328, 258)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_109"]
 atlas = ExtResource("1")
-region = Rect2(530, 2, 164, 129)
+region = Rect2(840, 4, 328, 258)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_110"]
 atlas = ExtResource("1")
-region = Rect2(696, 2, 164, 129)
+region = Rect2(1172, 4, 328, 258)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_111"]
 atlas = ExtResource("1")
-region = Rect2(2471, 154, 38, 67)
+region = Rect2(176, 1848, 76, 134)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_112"]
 atlas = ExtResource("1")
-region = Rect2(103, 240, 40, 54)
+region = Rect2(440, 2108, 80, 108)
 
 [resource]
 animations = [{

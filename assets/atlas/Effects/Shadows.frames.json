@@ -1,1 +1,1 @@
-{"source": "Effects/Shadows.plist", "texture": "Shadows.png", "atlas": [64, 64], "frames": {"shadows": [2, 2, 56, 34]}}
+{"source":"Effects/Shadows.plist","texture":"Shadows.png","atlas":[128,80],"frames":{"shadows":[4,4,112,68]},"hd_scale":2.0}

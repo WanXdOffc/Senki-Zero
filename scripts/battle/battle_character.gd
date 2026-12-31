@@ -5,7 +5,8 @@ const _UnitAI := preload("res://scripts/battle/unit/unit_ai.gd")
 const _UnitCombat := preload("res://scripts/battle/unit/unit_combat.gd")
 const _UnitStats := preload("res://scripts/battle/unit/unit_stats.gd")
 const _UnitTimeline := preload("res://scripts/battle/unit/unit_timeline.gd")
-const _HIT_FLASH_SHADER := preload("res://assets/shaders/battle/hit_flash.gdshader")
+const _HIT_FLASH_SHADER := preload("res://assets/shaders/battle/character_hd2d.gdshader")
+const _BattleAtmosphere := preload("res://scripts/battle/arena/battle_atmosphere.gd")
 
 signal health_changed(hp: int, max_hp: int)
 signal chakra_changed(chakra: float, max_chakra: float)
@@ -284,6 +285,9 @@ var _hp_bottom: Sprite2D
 var _shadow: Sprite2D
 static var _shadow_tex: Texture2D = null
 var _shadow_base_scale: float = 1.0
+var _hd_scale: float = 1.0
+var _cur_is_fx: bool = false
+var _sprite_base_scale: Vector2 = Vector2.ONE
 var _heart_effect: Sprite2D
 var _bamen_effect: Sprite2D
 var _bamen_off := 0.0
@@ -332,12 +336,17 @@ func _ready() -> void:
 			sprite.frame_changed.connect(_sync_sprite_offset)
 		if not sprite.animation_changed.is_connected(_sync_sprite_offset):
 			sprite.animation_changed.connect(_sync_sprite_offset)
-		_sync_sprite_offset()
 		if role in ["Hero", "Clone", "Mon", "Frog", "Tower"] and sprite.material == null:
 			_flash_mat = ShaderMaterial.new()
 			_flash_mat.shader = _HIT_FLASH_SHADER
 			_flash_mat.set_shader_parameter("flash_amount", 0.0)
 			sprite.material = _flash_mat
+		_sync_sprite_offset()
+		_apply_sprite_filter()
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and gm.has_signal("graphics_changed"):
+		if not gm.graphics_changed.is_connected(_apply_sprite_filter):
+			gm.graphics_changed.connect(_apply_sprite_filter)
 
 	_parse_stats()
 	hp = max_hp
@@ -351,6 +360,32 @@ func _ready() -> void:
 
 	if role == "Hero" or role == "Clone" or role == "Mon" or role == "Tower" or role == "Frog":
 		_play_loop(idle_action)
+
+func _exit_tree() -> void:
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	if gm != null and gm.has_signal("graphics_changed"):
+		if gm.graphics_changed.is_connected(_apply_sprite_filter):
+			gm.graphics_changed.disconnect(_apply_sprite_filter)
+
+func _apply_sprite_filter() -> void:
+	if sprite == null:
+		return
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var preset: String = str(gm.get("preset")) if gm != null else "hd"
+	var qmode: int = 0 if preset == "low" else (1 if preset == "medium" else 2)
+	var is_fx: bool = _cur_is_fx
+	if qmode == 0:
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	else:
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if _flash_mat != null:
+		_flash_mat.set_shader_parameter("quality_mode", qmode)
+		_flash_mat.set_shader_parameter("is_hd_effect", 1 if is_fx else 0)
+		var battle: Node = BattleContext.battle()
+		var mid: int = int(battle.map_id) if (battle != null and "map_id" in battle) else 1
+		var rim: Dictionary = _BattleAtmosphere.rim_light_for_map(mid)
+		_flash_mat.set_shader_parameter("rim_color", rim.get("color", Color("#FFF2B8")))
+		_flash_mat.set_shader_parameter("rim_strength", clampf(float(rim.get("strength", 0.32)) * 0.45, 0.12, 0.22))
 
 func _process(delta: float) -> void:
 	if not is_inside_tree():
@@ -485,22 +520,22 @@ func trigger_squash_stretch(target_scale: Vector2) -> void:
 	var gm: Node = get_node_or_null("/root/GraphicsManager")
 	if gm != null and not bool(gm.get("squash_stretch")):
 		return
-	sprite.scale = target_scale
+	sprite.scale = _sprite_base_scale * target_scale
 
 func _tick_visual_juice(delta: float) -> void:
 	if _flash_t > 0.0:
 		_flash_t = maxf(0.0, _flash_t - delta)
 		if _flash_mat != null:
 			_flash_mat.set_shader_parameter("flash_amount", (_flash_t / _flash_dur) * 0.85 if _flash_t > 0.0 else 0.0)
-	if sprite != null and sprite.scale != Vector2.ONE:
+	if sprite != null and sprite.scale != _sprite_base_scale:
 		var gm: Node = get_node_or_null("/root/GraphicsManager")
 		if gm != null and not bool(gm.get("squash_stretch")):
-			sprite.scale = Vector2.ONE
+			sprite.scale = _sprite_base_scale
 		else:
 			var a: float = 1.0 - exp(-16.0 * delta)
-			sprite.scale = sprite.scale.lerp(Vector2.ONE, a)
-			if sprite.scale.distance_to(Vector2.ONE) < 0.005:
-				sprite.scale = Vector2.ONE
+			sprite.scale = sprite.scale.lerp(_sprite_base_scale, a)
+			if sprite.scale.distance_to(_sprite_base_scale) < 0.005:
+				sprite.scale = _sprite_base_scale
 	if _afterimage_cd > 0.0:
 		_afterimage_cd = maxf(0.0, _afterimage_cd - delta)
 	elif role == "Hero" and not is_dead and is_shown:
@@ -642,7 +677,7 @@ func _corpse_center_y() -> float:
 			if count > 0:
 				var tex := sprite.sprite_frames.get_frame_texture(anim, clampi(sprite.frame, 0, count - 1))
 				if tex != null:
-					h = float(tex.get_height())
+					h = float(tex.get_height()) / maxf(1.0, _hd_scale)
 	return -h * 0.5
 
 func _tick_reborn(delta: float) -> void:
@@ -1383,6 +1418,21 @@ func _sync_sprite_offset() -> void:
 	var tex := sprite.sprite_frames.get_frame_texture(anim, clampi(sprite.frame, 0, count - 1))
 	if tex == null:
 		return
+	var k: float = HdAssets.texture_scale(tex)
+	var is_fx: bool = false
+	if tex is AtlasTexture and (tex as AtlasTexture).atlas != null:
+		is_fx = (tex as AtlasTexture).atlas.resource_path.ends_with("_Skill.png")
+	var fx_changed: bool = is_fx != _cur_is_fx
+	_cur_is_fx = is_fx
+	var scale_changed: bool = not is_equal_approx(_hd_scale, k)
+	if scale_changed or (sprite.scale == Vector2.ONE and not is_equal_approx(k, 1.0)):
+		var rx: float = sprite.scale.x / _sprite_base_scale.x if _sprite_base_scale.x > 0.0001 else 1.0
+		var ry: float = sprite.scale.y / _sprite_base_scale.y if _sprite_base_scale.y > 0.0001 else 1.0
+		_hd_scale = k
+		_sprite_base_scale = Vector2.ONE / k
+		sprite.scale = Vector2(_sprite_base_scale.x * rx, _sprite_base_scale.y * ry)
+	if _flash_mat != null and (scale_changed or fx_changed):
+		_apply_sprite_filter()
 	var ax := sprite_anchor_x if not sprite.flip_h else 1.0 - sprite_anchor_x
 	sprite.offset = Vector2(-tex.get_width() * ax, -tex.get_height() * (1.0 - sprite_anchor_y))
 
@@ -1473,6 +1523,8 @@ func _spawn_afterimage() -> void:
 	ghost.texture = tex
 	ghost.centered = false
 	ghost.offset = Vector2(-tex.get_width() * 0.5, -tex.get_height())
+	ghost.scale = _sprite_base_scale
+	ghost.texture_filter = sprite.texture_filter
 	ghost.flip_h = facing < 0
 	ghost.modulate = Color(0.25, 1.0, 0.35, 180.0 / 255.0) if team == 1 else Color(1.0, 0.3, 0.3, 180.0 / 255.0)
 	ghost.z_as_relative = false

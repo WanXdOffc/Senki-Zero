@@ -1,1 +1,1 @@
-{"source": "Unit/Tower/Tower3.plist", "texture": "Tower3.png", "atlas": [256, 256], "frames": {"htower": [2, 2, 102, 157], "tower": [106, 2, 102, 157]}}
+{"source":"Unit/Tower/Tower3.plist","texture":"Tower3.png","atlas":[256,640],"frames":{"htower":[4,4,204,314],"tower":[4,322,204,314]},"hd_scale":2.0,"method":"xbr2"}

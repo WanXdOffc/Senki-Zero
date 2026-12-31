@@ -28,7 +28,8 @@ static func size(atlas: String, frame: String) -> Vector2:
 	var rect: Variant = _region(atlas, frame)
 	if rect == null:
 		return Vector2.ZERO
-	return Vector2(rect[2], rect[3])
+	var k: float = HdAssets.atlas_scale(atlas)
+	return Vector2(rect[2], rect[3]) / k
 
 static func _region(atlas: String, frame: String) -> Variant:
 	_ensure(atlas)

@@ -4,55 +4,55 @@
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1"]
 atlas = ExtResource("1")
-region = Rect2(572, 2, 167, 117)
+region = Rect2(384, 360, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_2"]
 atlas = ExtResource("1")
-region = Rect2(572, 2, 167, 117)
+region = Rect2(384, 360, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_3"]
 atlas = ExtResource("1")
-region = Rect2(572, 2, 167, 117)
+region = Rect2(384, 360, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_4"]
 atlas = ExtResource("1")
-region = Rect2(572, 2, 167, 117)
+region = Rect2(384, 360, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_5"]
 atlas = ExtResource("1")
-region = Rect2(741, 2, 167, 117)
+region = Rect2(4, 716, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6"]
 atlas = ExtResource("1")
-region = Rect2(910, 2, 167, 117)
+region = Rect2(342, 716, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7"]
 atlas = ExtResource("1")
-region = Rect2(1079, 2, 167, 117)
+region = Rect2(680, 716, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_8"]
 atlas = ExtResource("1")
-region = Rect2(1248, 2, 167, 117)
+region = Rect2(4, 954, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_9"]
 atlas = ExtResource("1")
-region = Rect2(1417, 2, 167, 117)
+region = Rect2(342, 954, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_10"]
 atlas = ExtResource("1")
-region = Rect2(1586, 2, 167, 117)
+region = Rect2(680, 954, 334, 234)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_11"]
 atlas = ExtResource("1")
-region = Rect2(1755, 2, 167, 106)
+region = Rect2(4, 1192, 334, 212)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_12"]
 atlas = ExtResource("1")
-region = Rect2(1924, 2, 167, 106)
+region = Rect2(342, 1192, 334, 212)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_13"]
 atlas = ExtResource("1")
-region = Rect2(2093, 2, 167, 106)
+region = Rect2(680, 1192, 334, 212)
 
 [resource]
 animations = [{
