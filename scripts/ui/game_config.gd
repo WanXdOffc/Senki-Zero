@@ -16,6 +16,7 @@ var difficulty: String = "normal"
 var roster_mode := ""
 var player_group := "Konoha"
 var view_name := ""
+var has_played_intro: bool = false
 
 var player_name: String:
 	get:

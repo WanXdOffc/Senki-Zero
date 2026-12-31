@@ -23,6 +23,7 @@ AudioManager="*res://scripts/data/audio_manager.gd"
 GameConfig="*res://scripts/ui/game_config.gd"
 ScreenFx="*res://scripts/ui/screen_fx.gd"
 Strings="*res://scripts/data/strings.gd"
+GodotAntigravityRuntime="*uid://c5grcxmnreusc"
 
 [display]
 
@@ -33,7 +34,7 @@ window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/YATI/plugin.cfg")
+enabled=PackedStringArray("res://addons/YATI/plugin.cfg", "res://addons/godot_antigravity_mcp/plugin.cfg")
 
 [gui]
 
