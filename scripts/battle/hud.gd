@@ -209,10 +209,24 @@ func _init() -> void:
 	_show_keycaps = not _touch_mode
 
 func _ready() -> void:
+	_ready_setup_lang()
 	layer = 10
 	BattleContext.register_hud(self)
 	_build()
 	get_viewport().size_changed.connect(_rebuild)
+
+func _ready_setup_lang() -> void:
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
+
+func _on_language_changed(_lang: String) -> void:
+	_reset_label_caches()
+	if is_instance_valid(_pause_label):
+		_pause_label.text = Strings.t("hud.paused", "PAUSED")
+	if _training_ui != null:
+		_training_ui.refresh()
 
 func _rebuild() -> void:
 	if _root != null:
@@ -1116,7 +1130,7 @@ func flash_no_chakra() -> void:
 func _build_pause() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	_pause_label = Label.new()
-	_pause_label.text = "PAUSED"
+	_pause_label.text = Strings.t("hud.paused", "PAUSED")
 	_pause_label.add_theme_font_size_override("font_size", int(28 * scale_s))
 	_pause_label.add_theme_color_override("font_color", Color.WHITE)
 	_pause_label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -1557,7 +1571,7 @@ func _sync_status_labels(delta: float) -> void:
 			_ougi_bar_fill.size.x = maxf(0.0, _ougi_bar_max_w * ougi_ratio)
 			_ougi_bar_fill.color = _Theme.VERMILION if ougi_ready else _Theme.OCHRE
 		if is_instance_valid(_ougi_ready_lbl):
-			_ougi_ready_lbl.text = "OUGI READY" if ougi_ready else "OUGI %d%%" % int(round(ougi_ratio * 100.0))
+			_ougi_ready_lbl.text = Strings.t("hud.ougi_ready", "OUGI READY") if ougi_ready else Strings.t("hud.ougi_pct_fmt", "OUGI %d%%", [int(round(ougi_ratio * 100.0))])
 
 	# K / D & Scores & Timer
 	if player.kill_num != _last_kill:

@@ -101,10 +101,10 @@ func _side_needs_pick(side: String) -> bool:
 
 func _faction_info(hero: String) -> Dictionary:
 	if AKATSUKI.has(hero):
-		return {"name": "AKATSUKI", "color": _Theme.VERMILION, "bg": _Theme.CHARCOAL}
+		return {"name": Strings.t("select.faction_akatsuki", "AKATSUKI"), "color": _Theme.VERMILION, "bg": _Theme.CHARCOAL}
 	if SAND_TAKA.has(hero):
-		return {"name": "SHINOBI", "color": _Theme.OCHRE, "bg": _Theme.CHARCOAL}
-	return {"name": "KONOHA", "color": _Theme.VERMILION, "bg": _Theme.PAPER}
+		return {"name": Strings.t("select.faction_shinobi", "SHINOBI"), "color": _Theme.OCHRE, "bg": _Theme.CHARCOAL}
+	return {"name": Strings.t("select.faction_konoha", "KONOHA"), "color": _Theme.VERMILION, "bg": _Theme.PAPER}
 
 func _rank_for_wins(wins: int) -> Dictionary:
 	if wins >= 300:
@@ -131,10 +131,10 @@ func _assigned_map() -> Dictionary:
 
 func _role_tag(side: String, index: int) -> String:
 	if side == "player":
-		return "P1" if index == 0 else "ALLY %d" % index
+		return Strings.t("select.role_p1", "P1") if index == 0 else Strings.t("select.role_ally_fmt", "ALLY %d", [index])
 	if _mode_id() == "training":
-		return "DUMMY"
-	return "COM %d" % (index + 1)
+		return Strings.t("select.role_dummy", "DUMMY")
+	return Strings.t("select.role_com_fmt", "COM %d", [index + 1])
 
 # ---------------------------------------------------------------------------
 # Full Scene Layout (1280x720 Responsive Sumi-Manga)
@@ -194,13 +194,13 @@ func _build_header(vp: Vector2) -> void:
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(accent)
 
-	var back_btn := _make_comic_button("◂  BACK", Vector2(124.0, 42.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 14)
+	var back_btn := _make_comic_button(Strings.t("common.back", "◂  BACK"), Vector2(124.0, 42.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 14)
 	back_btn.position = Vector2(24.0, 12.0)
 	back_btn.pressed.connect(_on_back)
 	_root.add_child(back_btn)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "SELECT SHINOBI"
+	title_lbl.text = Strings.t("select.header", "SELECT SHINOBI")
 	title_lbl.position = Vector2(168.0, 10.0)
 	title_lbl.size = Vector2(460.0, 46.0)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -215,9 +215,11 @@ func _build_header(vp: Vector2) -> void:
 	var m_id: String = _mode_id()
 	var mode_text: String = GameModes.title(m_id).to_upper()
 	if GameModes.has_difficulty(m_id) and cfg != null:
-		mode_text = "%s  •  %s" % [mode_text, GameModes.difficulty_label(str(cfg.get("difficulty"))).to_upper()]
+		var d_id: String = str(cfg.get("difficulty"))
+		var d_label: String = Strings.t("diff.%s.title" % d_id, GameModes.difficulty_label(d_id).to_upper())
+		mode_text = "%s  •  %s" % [mode_text, d_label]
 	elif m_id == "training":
-		mode_text = "TRAINING MODE"
+		mode_text = Strings.t("select.training_badge", "TRAINING MODE")
 	var mode_badge := _Theme.make_badge(mode_text, _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, 13, Vector2(4.0, 4.0))
 	mode_badge.position = Vector2(vp.x - 320.0, 15.0)
 	mode_badge.custom_minimum_size = Vector2(292.0, 36.0)
@@ -386,7 +388,7 @@ func _refresh_showcase(animate: bool) -> void:
 	rank_box.add_child(rank_lbl)
 
 	var wins_lbl := Label.new()
-	wins_lbl.text = "%d WINS" % wins
+	wins_lbl.text = Strings.t("common.wins_fmt", "%d WINS", [wins])
 	wins_lbl.position = Vector2(68.0, sz.y - 29.0)
 	wins_lbl.size = Vector2(140.0, 22.0)
 	wins_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -394,7 +396,7 @@ func _refresh_showcase(animate: bool) -> void:
 	_Theme.style_label(wins_lbl, 12, _Theme.OCHRE, false, 0, _Theme.INK, true)
 	_showcase_content.add_child(wins_lbl)
 
-	var skill_btn := _make_comic_button("SKILL INFO", Vector2(130.0, 42.0), _Theme.OCHRE, _Theme.INK, _Theme.PAPER, _Theme.INK, 13)
+	var skill_btn := _make_comic_button(Strings.t("select.skill_info", "SKILL INFO"), Vector2(130.0, 42.0), _Theme.OCHRE, _Theme.INK, _Theme.PAPER, _Theme.INK, 13)
 	skill_btn.position = Vector2(sz.x - 144.0, sz.y - cap_h + 24.0)
 	skill_btn.pressed.connect(_on_skill_info)
 	_showcase_content.add_child(skill_btn)
@@ -425,8 +427,8 @@ func _refresh_team_slots() -> void:
 
 	var sz: Vector2 = _team_container.size
 	var half_h: float = (sz.y - 10.0) * 0.5
-	_build_team_row("player", "PLAYER TEAM", Rect2(0.0, 0.0, sz.x, half_h), _Theme.VERMILION)
-	var enemy_title: String = "TRAINING DUMMY" if _mode_id() == "training" else "ENEMY TEAM"
+	_build_team_row("player", Strings.t("select.player_team", "PLAYER TEAM"), Rect2(0.0, 0.0, sz.x, half_h), _Theme.VERMILION)
+	var enemy_title: String = Strings.t("select.dummy_team", "TRAINING DUMMY") if _mode_id() == "training" else Strings.t("select.enemy_team", "ENEMY TEAM")
 	_build_team_row("enemy", enemy_title, Rect2(0.0, half_h + 10.0, sz.x, half_h), _Theme.OCHRE)
 	_update_target_prompt()
 
@@ -489,7 +491,7 @@ func _build_team_row(side: String, heading: String, area: Rect2, accent: Color) 
 			slot_btn.add_child(n_lbl)
 		else:
 			var empty_lbl := Label.new()
-			empty_lbl.text = "PICKING" if is_active else "EMPTY"
+			empty_lbl.text = Strings.t("select.picking", "PICKING") if is_active else Strings.t("select.empty", "EMPTY")
 			empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			empty_lbl.position = Vector2(2.0, 20.0)
@@ -532,7 +534,7 @@ func _build_right_panel(area: Rect2) -> void:
 	# Header strip above grid
 	var head_h: float = 38.0
 	var roster_lbl := Label.new()
-	roster_lbl.text = "ROSTER  •  %d SHINOBI" % GameModes.HEROES.size()
+	roster_lbl.text = Strings.t("select.roster_fmt", "ROSTER  •  %d SHINOBI", [GameModes.HEROES.size()])
 	roster_lbl.position = area.position
 	roster_lbl.size = Vector2(area.size.x * 0.55, head_h)
 	roster_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -653,20 +655,20 @@ func _build_right_panel(area: Rect2) -> void:
 
 	# Footer Action Bar
 	var foot_y: float = grid_y + grid_h + 14.0
-	_select_btn = _make_comic_button("SELECT  ▸", Vector2(160.0, 52.0), _Theme.PAPER, _Theme.INK, _Theme.OCHRE, _Theme.INK, 16)
+	_select_btn = _make_comic_button(Strings.t("select.btn_select", "SELECT  ▸"), Vector2(160.0, 52.0), _Theme.PAPER, _Theme.INK, _Theme.OCHRE, _Theme.INK, 16)
 	_select_btn.position = Vector2(area.position.x, foot_y)
 	_select_btn.pressed.connect(func() -> void: _assign_hero(_preview))
 	_root.add_child(_select_btn)
 
-	var rand_btn := _make_comic_button("RANDOM FILL", Vector2(174.0, 52.0), _Theme.OCHRE, _Theme.INK, _Theme.PAPER, _Theme.INK, 15)
+	var rand_btn := _make_comic_button(Strings.t("select.random_fill", "RANDOM FILL"), Vector2(174.0, 52.0), _Theme.OCHRE, _Theme.INK, _Theme.PAPER, _Theme.INK, 15)
 	rand_btn.position = Vector2(area.position.x + 174.0, foot_y)
 	rand_btn.pressed.connect(_on_random_fill)
 	_root.add_child(rand_btn)
 
 	var start_w: float = maxf(240.0, area.size.x - 368.0)
-	var start_btn := _make_comic_button("START BATTLE  ▸", Vector2(start_w, 54.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 22)
+	var start_btn := _make_comic_button(Strings.t("select.start_battle", "START BATTLE  ▸"), Vector2(start_w, 54.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 22)
 	start_btn.position = Vector2(area.position.x + area.size.x - start_w, foot_y - 1.0)
-	start_btn.add_theme_font_override("font", _Theme.display_font())
+	start_btn.add_theme_font_override("font", _Theme.get_display_font())
 	start_btn.pressed.connect(_on_start_battle)
 	_root.add_child(start_btn)
 
@@ -674,9 +676,9 @@ func _update_target_prompt() -> void:
 	if not is_instance_valid(_target_lbl):
 		return
 	if _side_needs_pick("player") or _side_needs_pick("enemy"):
-		_target_lbl.text = "PICKING FOR:  %s   •   TAP TWICE TO ASSIGN" % _role_tag(_target, int(_slots[_target]))
+		_target_lbl.text = Strings.t("select.picking_for_fmt", "PICKING FOR:  %s   •   TAP TWICE TO ASSIGN", [_role_tag(_target, int(_slots[_target]))])
 	else:
-		_target_lbl.text = "ALL SLOTS READY   •   CLICK SLOT TO CHANGE"
+		_target_lbl.text = Strings.t("select.all_ready", "ALL SLOTS READY   •   CLICK SLOT TO CHANGE")
 
 func _refresh_cards() -> void:
 	var assigned: Dictionary = _assigned_map()
@@ -720,7 +722,7 @@ func _refresh_cards() -> void:
 	if is_instance_valid(_select_btn):
 		var taken: bool = assigned.has(_preview)
 		_select_btn.disabled = taken
-		_select_btn.text = "ASSIGNED" if taken else "SELECT  ▸"
+		_select_btn.text = Strings.t("select.assigned", "ASSIGNED") if taken else Strings.t("select.btn_select", "SELECT  ▸")
 
 # ---------------------------------------------------------------------------
 # Interactions
@@ -870,7 +872,7 @@ func _open_map_select() -> void:
 	header.add_child(h_line)
 
 	var ttl := Label.new()
-	ttl.text = "SELECT ARENA"
+	ttl.text = Strings.t("arena.header", "SELECT ARENA")
 	ttl.position = Vector2(22.0, 8.0)
 	ttl.size = Vector2(360.0, 44.0)
 	ttl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -878,7 +880,7 @@ func _open_map_select() -> void:
 	_Theme.style_label(ttl, 32, _Theme.PAPER, true, 2, _Theme.VERMILION)
 	header.add_child(ttl)
 
-	var close_btn := _make_comic_button("◂  BACK", Vector2(124.0, 38.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 13)
+	var close_btn := _make_comic_button(Strings.t("common.back", "◂  BACK"), Vector2(124.0, 38.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 13)
 	close_btn.position = Vector2(header.size.x - 138.0, 11.0)
 	close_btn.pressed.connect(_close_map_select)
 	header.add_child(close_btn)
@@ -930,7 +932,7 @@ func _open_map_select() -> void:
 	for i in maps_list.size():
 		var m: Dictionary = maps_list[i]
 		var m_id: int = int(m["id"])
-		var m_name: String = str(m["name"])
+		var m_name: String = Strings.t("map.%d.name" % m_id, str(m["name"]))
 		var m_bg: String = str(m.get("bg", ""))
 		if m_id > 0:
 			var tier_bg: String = MapLoader.backdrop_path(m_id, preset)
@@ -1005,14 +1007,14 @@ func _open_map_select() -> void:
 		_map_card_refs[m_id] = {"panel": card, "plate": plate}
 
 	# Bottom Actions
-	var back_heroes_btn := _make_comic_button("◂  BACK TO HEROES", Vector2(220.0, 50.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	var back_heroes_btn := _make_comic_button(Strings.t("arena.back_heroes", "◂  BACK TO HEROES"), Vector2(220.0, 50.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
 	back_heroes_btn.position = Vector2(22.0, ph - 66.0)
 	back_heroes_btn.pressed.connect(_close_map_select)
 	win.add_child(back_heroes_btn)
 
-	var fight_btn := _make_comic_button("FIGHT!  ▸", Vector2(260.0, 52.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 24)
+	var fight_btn := _make_comic_button(Strings.t("arena.fight", "FIGHT!  ▸"), Vector2(260.0, 52.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 24)
 	fight_btn.position = Vector2(pw - 282.0, ph - 67.0)
-	fight_btn.add_theme_font_override("font", _Theme.display_font())
+	fight_btn.add_theme_font_override("font", _Theme.get_display_font())
 	fight_btn.pressed.connect(_confirm_map_and_launch)
 	win.add_child(fight_btn)
 
@@ -1075,7 +1077,7 @@ func _refresh_map_select() -> void:
 	strip.add_child(top_acc)
 
 	var n_lbl := Label.new()
-	n_lbl.text = str(info.get("name", "RANDOM MAP"))
+	n_lbl.text = Strings.t("map.%d.name" % _selected_map_id, str(info.get("name", "RANDOM MAP")))
 	n_lbl.position = Vector2(20.0, 10.0)
 	n_lbl.size = Vector2(sz.x - 40.0, 30.0)
 	n_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1083,7 +1085,7 @@ func _refresh_map_select() -> void:
 	strip.add_child(n_lbl)
 
 	var s_lbl := Label.new()
-	s_lbl.text = str(info.get("sub", ""))
+	s_lbl.text = Strings.t("map.%d.sub" % _selected_map_id, str(info.get("sub", "")))
 	s_lbl.position = Vector2(22.0, 40.0)
 	s_lbl.size = Vector2(sz.x - 44.0, 22.0)
 	s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1157,6 +1159,8 @@ func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
 	btn.size = sz
 	btn.custom_minimum_size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", font_px)

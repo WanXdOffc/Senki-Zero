@@ -158,22 +158,22 @@ func set_brightness(val: float) -> void:
 func color_grading_summary(style: String) -> String:
 	match style:
 		"vivid":
-			return "Crisp, fresh anime saturation & clean highlights without harsh tinting."
+			return Strings.t("gfx.cg.vivid", "Crisp, fresh anime saturation & clean highlights without harsh tinting.")
 		"cinematic":
-			return "Per-map atmospheric mood (warm canyon/hideout, cool rain/snow) with soft corner vignette."
+			return Strings.t("gfx.cg.cinematic", "Per-map atmospheric mood (warm canyon/hideout, cool rain/snow) with soft corner vignette.")
 		"manga_ink":
-			return "Deeper contrast, punchy ink shadows, and a subtle warm/vermilion dramatic edge."
+			return Strings.t("gfx.cg.manga_ink", "Deeper contrast, punchy ink shadows, and a subtle warm/vermilion dramatic edge.")
 		_:
-			return "Original clean map & character colors with zero extra tint."
+			return Strings.t("gfx.cg.natural", "Original clean map & character colors with zero extra tint.")
 
 func preset_summary(p: String) -> String:
 	match p:
 		"low":
-			return "Lightweight & battery saver. Disables hit-flash, afterimages, hit-stop, zoom FX, squash & stretch, and map atmosphere."
+			return Strings.t("gfx.preset.low", "Lightweight & battery saver. Disables hit-flash, afterimages, hit-stop, zoom FX, squash & stretch, and map atmosphere.")
 		"medium":
-			return "Balanced visuals for mobile & PC. Enables hit-flash, squash & stretch, and light map atmosphere."
+			return Strings.t("gfx.preset.medium", "Balanced visuals for mobile & PC. Enables hit-flash, squash & stretch, and light map atmosphere.")
 		_:
-			return "Full visual experience. Enables hit-flash, afterimages, Ougi hit-stop & dynamic zoom, squash & stretch, full atmosphere & foreground parallax."
+			return Strings.t("gfx.preset.hd", "Full visual experience. Enables hit-flash, afterimages, Ougi hit-stop & dynamic zoom, squash & stretch, full atmosphere & foreground parallax.")
 
 # ---------------------------------------------------------------------------
 # Global Sumi-Manga FPS Counter Overlay

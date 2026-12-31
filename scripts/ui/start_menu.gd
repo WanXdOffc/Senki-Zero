@@ -17,12 +17,13 @@ const PARALLAX_UI := Vector2(6.0, 4.0)
 
 const BG_OVERSCAN := 52.0
 
-const MENU_DEFS := [
-	{"id": "play", "title": "PLAY", "subtitle": "BATTLE MODES & TRAINING", "primary": true},
-	{"id": "settings", "title": "SETTINGS", "subtitle": "AUDIO, DISPLAY & CONTROLS", "primary": false},
-	{"id": "credits", "title": "CREDITS", "subtitle": "CREATORS & ACKNOWLEDGMENTS", "primary": false},
-	{"id": "exit", "title": "EXIT", "subtitle": "CLOSE GAME", "primary": false},
-]
+func _menu_defs() -> Array:
+	return [
+		{"id": "play", "title": Strings.t("menu.play", "PLAY"), "subtitle": Strings.t("menu.play_sub", "BATTLE MODES & TRAINING"), "primary": true},
+		{"id": "settings", "title": Strings.t("menu.settings", "SETTINGS"), "subtitle": Strings.t("menu.settings_sub", "AUDIO, DISPLAY & CONTROLS"), "primary": false},
+		{"id": "credits", "title": Strings.t("menu.credits", "CREDITS"), "subtitle": Strings.t("menu.credits_sub", "CREATORS & ACKNOWLEDGMENTS"), "primary": false},
+		{"id": "exit", "title": Strings.t("menu.exit", "EXIT"), "subtitle": Strings.t("menu.exit_sub", "CLOSE GAME"), "primary": false},
+	]
 
 var _parallax: Node = null
 var _bg_layer: Control = null
@@ -59,6 +60,10 @@ func _ready() -> void:
 
 	_build_all()
 	_bind_save_signals()
+	var strings: Node = get_node_or_null("/root/Strings")
+	if strings != null and strings.has_signal("language_changed"):
+		if not strings.is_connected("language_changed", _on_language_changed):
+			strings.connect("language_changed", _on_language_changed)
 	get_viewport().size_changed.connect(_on_resized)
 
 	var cfg: Node = get_node_or_null("/root/GameConfig")
@@ -76,7 +81,10 @@ func _bind_save_signals() -> void:
 
 func _on_coin_changed(val: int) -> void:
 	if is_instance_valid(_coin_lbl):
-		_coin_lbl.text = "%d COINS" % val
+		_coin_lbl.text = Strings.t("common.coins_fmt", "%d COINS", [val])
+
+func _on_language_changed(_lang: String) -> void:
+	_build_all()
 
 func _on_resized() -> void:
 	_build_all()
@@ -324,6 +332,7 @@ func _build_ui_layer(vp: Vector2) -> void:
 	var title_shadow := Label.new()
 	title_shadow.text = "NARUTO\nSENKI"
 	_Theme.style_label(title_shadow, 68, _Theme.VERMILION, true, 8, _Theme.INK)
+	title_shadow.add_theme_font_override("font", _Theme.display_font())
 	title_shadow.position = Vector2(6.0, 6.0)
 	title_shadow.add_theme_constant_override("line_spacing", -14)
 	title_shadow.rotation_degrees = -2.5
@@ -333,12 +342,13 @@ func _build_ui_layer(vp: Vector2) -> void:
 	var title_main := Label.new()
 	title_main.text = "NARUTO\nSENKI"
 	_Theme.style_label(title_main, 68, _Theme.PAPER, true, 7, _Theme.INK)
+	title_main.add_theme_font_override("font", _Theme.display_font())
 	title_main.add_theme_constant_override("line_spacing", -14)
 	title_main.rotation_degrees = -2.5
 	title_main.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_box.add_child(title_main)
 
-	var sub_badge := _Theme.make_badge("SHINOBI BATTLE ARENA", _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, 12, Vector2(4.0, 4.0))
+	var sub_badge := _Theme.make_badge(Strings.t("menu.subtitle", "SHINOBI BATTLE ARENA"), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, 12, Vector2(4.0, 4.0))
 	sub_badge.position = Vector2(6.0, 146.0)
 	sub_badge.rotation_degrees = -2.0
 	sub_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -358,7 +368,7 @@ func _build_ui_layer(vp: Vector2) -> void:
 	var save: Node = get_node_or_null("/root/SaveGame")
 	if save != null and save.has_method("read_coin"):
 		coin_val = int(save.call("read_coin"))
-	var coin_badge := _Theme.make_badge("%d COINS" % coin_val, _Theme.OCHRE, _Theme.INK, _Theme.INK, 12, Vector2(4.0, 4.0))
+	var coin_badge := _Theme.make_badge(Strings.t("common.coins_fmt", "%d COINS", [coin_val]), _Theme.OCHRE, _Theme.INK, _Theme.INK, 12, Vector2(4.0, 4.0))
 	_coin_lbl = coin_badge.find_child("Text", true, false) as Label
 	info_row.add_child(coin_badge)
 
@@ -368,8 +378,9 @@ func _build_ui_layer(vp: Vector2) -> void:
 	var gap_y: float = 14.0
 	var cur_y: float = menu_y
 
-	for i in MENU_DEFS.size():
-		var def: Dictionary = MENU_DEFS[i]
+	var defs: Array = _menu_defs()
+	for i in defs.size():
+		var def: Dictionary = defs[i]
 		var is_primary: bool = bool(def["primary"])
 		var btn_h: float = 70.0 if is_primary else 56.0
 		var entry := _create_skew_button(def, Vector2(left_margin, cur_y), Vector2(btn_w, btn_h), i)
@@ -560,7 +571,7 @@ func _open_exit_confirm() -> void:
 	_confirm_overlay.add_child(box)
 
 	var title := Label.new()
-	title.text = "EXIT GAME?"
+	title.text = Strings.t("menu.exit_title", "EXIT GAME?")
 	_Theme.style_label(title, 28, _Theme.INK, true, 0, _Theme.INK)
 	title.position = Vector2(24.0, 26.0)
 	title.size = Vector2(pw - 48.0, 42.0)
@@ -568,7 +579,7 @@ func _open_exit_confirm() -> void:
 	box.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Are you sure you want to quit Naruto Senki?"
+	sub.text = Strings.t("menu.exit_body", "Are you sure you want to quit Naruto Senki?")
 	_Theme.style_label(sub, 14, _Theme.CHARCOAL, false, 0, _Theme.INK, true)
 	sub.position = Vector2(24.0, 74.0)
 	sub.size = Vector2(pw - 48.0, 28.0)
@@ -576,10 +587,11 @@ func _open_exit_confirm() -> void:
 	box.add_child(sub)
 
 	var yes_btn := Button.new()
-	yes_btn.text = "QUIT"
+	yes_btn.text = Strings.t("common.quit", "QUIT")
 	yes_btn.size = Vector2(150.0, 44.0)
 	yes_btn.position = Vector2(46.0, 122.0)
 	yes_btn.focus_mode = Control.FOCUS_NONE
+	yes_btn.clip_text = true
 	yes_btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	yes_btn.add_theme_font_size_override("font_size", 16)
 	yes_btn.add_theme_color_override("font_color", _Theme.PAPER)
@@ -590,7 +602,7 @@ func _open_exit_confirm() -> void:
 	box.add_child(yes_btn)
 
 	var no_btn := Button.new()
-	no_btn.text = "CANCEL"
+	no_btn.text = Strings.t("common.cancel", "CANCEL")
 	no_btn.size = Vector2(150.0, 44.0)
 	no_btn.position = Vector2(pw - 196.0, 122.0)
 	no_btn.focus_mode = Control.FOCUS_NONE

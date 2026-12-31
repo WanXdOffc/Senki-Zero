@@ -53,12 +53,12 @@ func report(slayer_name: String, dead_name: String, kill_num: int, is_tower: boo
 
 	if not _first_blood_done:
 		_first_blood_done = true
-		events.append({"title": "FIRST BLOOD", "accent": _Theme.VERMILION, "sound": ""})
+		events.append({"key": "kill.first_blood", "title": "FIRST BLOOD", "accent": _Theme.VERMILION, "sound": ""})
 
 	# Shutdown check (ending victim's >= 3 streak)
 	var victim_streak: int = int(_streaks.get(dead_name, 0))
 	if victim_streak >= 3:
-		events.append({"title": "SHUTDOWN", "accent": _Theme.OCHRE, "sound": ""})
+		events.append({"key": "kill.shutdown", "title": "SHUTDOWN", "accent": _Theme.OCHRE, "sound": ""})
 	_streaks[dead_name] = 0
 
 	# Update slayer streak & multi-kill
@@ -71,30 +71,30 @@ func report(slayer_name: String, dead_name: String, kill_num: int, is_tower: boo
 	_multi_count[slayer_name] = mc
 
 	if mc == 2:
-		events.append({"title": "DOUBLE KILL", "accent": ALLY_BLUE if is_ally else ENEMY_RED, "sound": "kill2_1.ogg"})
+		events.append({"key": "kill.double", "title": "DOUBLE KILL", "accent": ALLY_BLUE if is_ally else ENEMY_RED, "sound": "kill2_1.ogg"})
 	elif mc == 3:
-		events.append({"title": "TRIPLE KILL", "accent": _Theme.OCHRE, "sound": "kill3_1.ogg"})
+		events.append({"key": "kill.triple", "title": "TRIPLE KILL", "accent": _Theme.OCHRE, "sound": "kill3_1.ogg"})
 	elif mc >= 4:
-		events.append({"title": "QUADRA KILL", "accent": _Theme.VERMILION, "sound": "kill4.ogg"})
+		events.append({"key": "kill.quadra", "title": "QUADRA KILL", "accent": _Theme.VERMILION, "sound": "kill4.ogg"})
 	elif s_streak == 3:
-		events.append({"title": "KILLING SPREE", "accent": _Theme.OCHRE, "sound": "kill2_2.ogg"})
+		events.append({"key": "kill.spree", "title": "KILLING SPREE", "accent": _Theme.OCHRE, "sound": "kill2_2.ogg"})
 	elif s_streak >= 5 and s_streak % 2 == 1:
-		events.append({"title": "RAMPAGE", "accent": _Theme.VERMILION, "sound": "kill3_3.ogg"})
+		events.append({"key": "kill.rampage", "title": "RAMPAGE", "accent": _Theme.VERMILION, "sound": "kill3_3.ogg"})
 
 	# Pick the highest-priority headline if multiple triggered simultaneously
 	if not events.is_empty():
 		var top: Dictionary = events[events.size() - 1]
-		if events.size() > 1 and str(events[0]["title"]) == "FIRST BLOOD":
+		if events.size() > 1 and str(events[0]["key"]) == "kill.first_blood":
 			_banner_queue.append({
 				"slayer": slayer_name,
-				"title": "FIRST BLOOD",
+				"title": Strings.t("kill.first_blood", "FIRST BLOOD"),
 				"accent": _Theme.VERMILION,
 				"is_ally": is_ally,
 				"sound": "",
 			})
 		_banner_queue.append({
 			"slayer": slayer_name,
-			"title": str(top["title"]),
+			"title": Strings.t(str(top["key"]), str(top["title"])),
 			"accent": top["accent"],
 			"is_ally": is_ally,
 			"sound": str(top["sound"]),

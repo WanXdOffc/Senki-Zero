@@ -101,7 +101,7 @@ func _build_banner(vp: Vector2, won: bool, accent: Color) -> void:
 	bar.add_child(line)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "VICTORY" if won else "DEFEAT"
+	title_lbl.text = Strings.t("result.victory", "VICTORY") if won else Strings.t("result.defeat", "DEFEAT")
 	title_lbl.position = Vector2(32.0, 8.0)
 	title_lbl.size = Vector2(540.0, 62.0)
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -114,7 +114,8 @@ func _build_banner(vp: Vector2, won: bool, accent: Color) -> void:
 	var mode_id: String = str(_data.get("mode_id", "1v1"))
 	var sub_text: String = GameModes.title(mode_id).to_upper()
 	if bool(_data.get("has_difficulty", false)):
-		sub_text += "   •   %s" % GameModes.difficulty_label(str(_data.get("difficulty", "normal"))).to_upper()
+		var d_id: String = str(_data.get("difficulty", "normal"))
+		sub_text += "   •   %s" % Strings.t("diff.%s.title" % d_id, GameModes.difficulty_label(d_id).to_upper())
 	var sub_lbl := Label.new()
 	sub_text = sub_text.strip_edges()
 	sub_lbl.text = sub_text
@@ -125,7 +126,7 @@ func _build_banner(vp: Vector2, won: bool, accent: Color) -> void:
 	bar.add_child(sub_lbl)
 
 	# Duration pill
-	var dur_badge := _Theme.make_badge("TIME  %s" % _format_time(int(_data.get("seconds", 0))),
+	var dur_badge := _Theme.make_badge(Strings.t("result.match_time_fmt", "TIME  %s", [_format_time(int(_data.get("seconds", 0)))]),
 		_Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, 15, Vector2(3.0, 3.0))
 	dur_badge.position = Vector2(vp.x - 368.0, 28.0)
 	dur_badge.custom_minimum_size = Vector2(154.0, 44.0)
@@ -143,7 +144,7 @@ func _build_banner(vp: Vector2, won: bool, accent: Color) -> void:
 	bar.add_child(rank_box)
 
 	var rk_sub := Label.new()
-	rk_sub.text = "MATCH RANK"
+	rk_sub.text = Strings.t("result.match_rank", "MATCH RANK")
 	rk_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rk_sub.position = Vector2(0.0, 6.0)
 	rk_sub.size = Vector2(166.0, 16.0)
@@ -236,7 +237,7 @@ func _build_left_card(area: Rect2, won: bool, accent: Color) -> void:
 	r_panel.add_child(r_head)
 
 	var rh_lbl := Label.new()
-	rh_lbl.text = "BATTLE REWARDS"
+	rh_lbl.text = Strings.t("result.battle_rewards", "BATTLE REWARDS")
 	rh_lbl.position = Vector2(14.0, 0.0)
 	rh_lbl.size = Vector2(area.size.x - 28.0, 32.0)
 	rh_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -250,9 +251,9 @@ func _build_left_card(area: Rect2, won: bool, accent: Color) -> void:
 	var earned: int = base_r + bonus_r
 	var mult: float = float(_data.get("coin_mult", 1.0))
 
-	_reward_row(r_panel, 46.0, area.size.x, "MATCH REWARD", "+%d" % base_r, _Theme.INK)
-	_reward_row(r_panel, 76.0, area.size.x, "VICTORY BONUS", "+%d" % bonus_r, _Theme.INK)
-	_reward_row(r_panel, 106.0, area.size.x, "DIFFICULTY MULT", ("%.2fx" % mult) if not is_equal_approx(mult, roundf(mult)) else ("%.1fx" % mult), _Theme.VERMILION if won and mult > 1.0 else _Theme.CHARCOAL)
+	_reward_row(r_panel, 46.0, area.size.x, Strings.t("result.match_reward", "MATCH REWARD"), "+%d" % base_r, _Theme.INK)
+	_reward_row(r_panel, 76.0, area.size.x, Strings.t("result.victory_bonus", "VICTORY BONUS"), "+%d" % bonus_r, _Theme.INK)
+	_reward_row(r_panel, 106.0, area.size.x, Strings.t("result.diff_mult", "DIFFICULTY MULT"), ("%.2fx" % mult) if not is_equal_approx(mult, roundf(mult)) else ("%.1fx" % mult), _Theme.VERMILION if won and mult > 1.0 else _Theme.CHARCOAL)
 
 	var div := ColorRect.new()
 	div.color = _Theme.INK
@@ -262,7 +263,7 @@ func _build_left_card(area: Rect2, won: bool, accent: Color) -> void:
 	r_panel.add_child(div)
 
 	var tot_lbl := Label.new()
-	tot_lbl.text = "TOTAL EARNED"
+	tot_lbl.text = Strings.t("result.total_earned", "TOTAL EARNED")
 	tot_lbl.position = Vector2(16.0, 150.0)
 	tot_lbl.size = Vector2(160.0, 34.0)
 	tot_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -288,7 +289,7 @@ func _build_left_card(area: Rect2, won: bool, accent: Color) -> void:
 		nb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		r_panel.add_child(nb)
 		var nb_l := Label.new()
-		nb_l.text = "NEW BEST TIME!"
+		nb_l.text = Strings.t("result.best_time", "NEW BEST TIME!")
 		nb_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nb_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nb_l.size = nb.size
@@ -342,9 +343,9 @@ func _build_scoreboard(area: Rect2, _won: bool) -> void:
 
 	var half_h: float = (area.size.y - 16.0) * 0.5
 	_build_team_card(Rect2(area.position.x, area.position.y, area.size.x, half_h),
-		"YOUR TEAM", my_team, _Theme.VERMILION, mvp_hero)
+		Strings.t("result.team_ally", "YOUR TEAM"), my_team, _Theme.VERMILION, mvp_hero)
 	_build_team_card(Rect2(area.position.x, area.position.y + half_h + 16.0, area.size.x, half_h),
-		"ENEMY TEAM", enemy_team, _Theme.CHARCOAL, mvp_hero)
+		Strings.t("result.team_enemy", "ENEMY TEAM"), enemy_team, _Theme.CHARCOAL, mvp_hero)
 
 func _build_team_card(area: Rect2, title: String, team: Array, header_col: Color, mvp_hero: BattleCharacter) -> void:
 	var panel := Panel.new()
@@ -374,8 +375,8 @@ func _build_team_card(area: Rect2, title: String, team: Array, header_col: Color
 	var w: float = area.size.x
 	_hdr_col(hdr, w - 340.0, 56.0, "K")
 	_hdr_col(hdr, w - 284.0, 56.0, "D")
-	_hdr_col(hdr, w - 228.0, 82.0, "DMG / TWR")
-	_hdr_col(hdr, w - 134.0, 120.0, "GEAR")
+	_hdr_col(hdr, w - 228.0, 82.0, Strings.t("result.col_dmg_twr", "DMG / TWR"))
+	_hdr_col(hdr, w - 134.0, 120.0, Strings.t("result.col_gear", "GEAR"))
 
 	var row_area_y: float = 42.0
 	var row_area_h: float = area.size.y - 48.0
@@ -489,14 +490,14 @@ func _row_stamp(parent: Control, x: float, row_h: float, text: String, bg: Color
 
 func _build_footer(vp: Vector2) -> void:
 	var fy: float = vp.y - 74.0
-	var menu_btn := _make_comic_button("MAIN MENU", Vector2(240.0, 52.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.PAPER, _Theme.INK, 18)
+	var menu_btn := _make_comic_button(Strings.t("result.main_menu", "MAIN MENU"), Vector2(240.0, 52.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.PAPER, _Theme.INK, 18)
 	menu_btn.position = Vector2(28.0, fy)
 	menu_btn.pressed.connect(_on_main_menu)
 	_root.add_child(menu_btn)
 
-	var rematch_btn := _make_comic_button("PLAY AGAIN / REMATCH  ▸", Vector2(360.0, 54.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 22)
+	var rematch_btn := _make_comic_button(Strings.t("result.rematch", "PLAY AGAIN / REMATCH  ▸"), Vector2(360.0, 54.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 22)
 	rematch_btn.position = Vector2(vp.x - 388.0, fy - 1.0)
-	rematch_btn.add_theme_font_override("font", _Theme.display_font())
+	rematch_btn.add_theme_font_override("font", _Theme.get_display_font())
 	rematch_btn.pressed.connect(_on_rematch)
 	_root.add_child(rematch_btn)
 
@@ -562,6 +563,8 @@ func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
 	btn.size = sz
 	btn.custom_minimum_size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", font_px)

@@ -147,13 +147,13 @@ func _build_header(vp: Vector2) -> void:
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(accent)
 
-	var back_btn := _make_comic_button("◂  BACK", Vector2(124.0, 42.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 14)
+	var back_btn := _make_comic_button(Strings.t("common.back", "◂  BACK"), Vector2(124.0, 42.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 14)
 	back_btn.position = Vector2(24.0, 12.0)
 	back_btn.pressed.connect(_on_back)
 	_root.add_child(back_btn)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "SKILL INFO"
+	title_lbl.text = Strings.t("skill.header", "SKILL INFO")
 	title_lbl.position = Vector2(168.0, 10.0)
 	title_lbl.size = Vector2(380.0, 46.0)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -167,7 +167,7 @@ func _build_header(vp: Vector2) -> void:
 	var hero: String = _current_hero()
 	var tag_txt: String = _display_name(hero)
 	if _forms.size() > 1:
-		tag_txt += "  •  FORM %d/%d" % [_form_idx + 1, _forms.size()]
+		tag_txt += "  •  " + Strings.t("skill.form_fmt", "FORM %d/%d", [_form_idx + 1, _forms.size()])
 	var badge := _Theme.make_badge(tag_txt, _Theme.OCHRE if _form_idx > 0 else _Theme.VERMILION,
 		_Theme.INK if _form_idx > 0 else _Theme.PAPER, _Theme.INK, 13, Vector2(4.0, 4.0))
 	badge.position = Vector2(vp.x - 328.0, 15.0)
@@ -294,12 +294,12 @@ func _build_left_column(area: Rect2) -> void:
 	_root.add_child(stats)
 
 	var col_w: float = (stats.size.x - 24.0) / 3.0
-	_add_stat_cell(stats, Rect2(12.0, 12.0, col_w - 6.0, stats_h - 24.0), "MASTERY", str(rk["label"]), rk["color"], _Theme.INK if rk["color"] == _Theme.OCHRE else _Theme.PAPER)
-	_add_stat_cell(stats, Rect2(12.0 + col_w, 12.0, col_w - 6.0, stats_h - 24.0), "VICTORIES", str(wins), _Theme.INK, _Theme.PAPER)
-	_add_stat_cell(stats, Rect2(12.0 + col_w * 2.0, 12.0, col_w, stats_h - 24.0), "BEST TIME", _time_text(best), _Theme.INK, _Theme.OCHRE)
+	_add_stat_cell(stats, Rect2(12.0, 12.0, col_w - 6.0, stats_h - 24.0), Strings.t("skill.mastery", "MASTERY"), str(rk["label"]), rk["color"], _Theme.INK if rk["color"] == _Theme.OCHRE else _Theme.PAPER)
+	_add_stat_cell(stats, Rect2(12.0 + col_w, 12.0, col_w - 6.0, stats_h - 24.0), Strings.t("skill.victories", "VICTORIES"), str(wins), _Theme.INK, _Theme.PAPER)
+	_add_stat_cell(stats, Rect2(12.0 + col_w * 2.0, 12.0, col_w, stats_h - 24.0), Strings.t("skill.best_time", "BEST TIME"), _time_text(best), _Theme.INK, _Theme.OCHRE)
 
 	if has_forms:
-		var form_btn := _make_comic_button("PREVIEW FORM  ▸   (%d / %d)" % [_form_idx + 1, _forms.size()],
+		var form_btn := _make_comic_button(Strings.t("skill.preview_form_fmt", "PREVIEW FORM  ▸   (%d / %d)", [_form_idx + 1, _forms.size()]),
 			Vector2(area.size.x, 52.0), _Theme.OCHRE, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 16)
 		form_btn.position = Vector2(area.position.x, stats_y + stats_h + 14.0)
 		form_btn.pressed.connect(_on_preview_form)
@@ -342,7 +342,7 @@ func _build_right_column(area: Rect2) -> void:
 		var idx: int = i + 1
 		var is_ougi1: bool = (idx == 4)
 		var is_ougi2: bool = (idx == 5)
-		var pill_text: String = "OUGI 2" if is_ougi2 else ("OUGI 1" if is_ougi1 else "SKILL %d" % idx)
+		var pill_text: String = Strings.t("skill.ougi_fmt", "OUGI %d", [2]) if is_ougi2 else (Strings.t("skill.ougi_fmt", "OUGI %d", [1]) if is_ougi1 else Strings.t("skill.slot_fmt", "SKILL %d", [idx]))
 		var pill_bg: Color = _Theme.OCHRE if is_ougi2 else (_Theme.VERMILION if is_ougi1 else _Theme.CHARCOAL)
 		var pill_fg: Color = _Theme.INK if is_ougi2 else _Theme.PAPER
 		var accent: Color = _Theme.OCHRE if is_ougi2 else (_Theme.VERMILION if is_ougi1 else _Theme.INK)
@@ -381,8 +381,8 @@ func _build_right_column(area: Rect2) -> void:
 		var raw: String = SkillLabels.get_text(hero, idx)
 		if raw == "":
 			raw = SkillLabels.get_text(_base_hero, idx)
-		var s_title: String = "JUTSU %d" % idx
-		var s_desc: String = "No skill description available."
+		var s_title: String = Strings.t("skill.jutsu_fmt", "JUTSU %d", [idx])
+		var s_desc: String = Strings.t("skill.no_desc", "No skill description available.")
 		if raw != "":
 			var sep: int = raw.find(":")
 			if sep != -1:
@@ -463,6 +463,8 @@ func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
 	btn.size = sz
 	btn.custom_minimum_size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
 	btn.add_theme_font_size_override("font_size", font_px)
