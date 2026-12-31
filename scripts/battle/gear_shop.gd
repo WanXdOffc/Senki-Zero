@@ -1,58 +1,81 @@
 class_name GearShop
 extends CanvasLayer
 
-const DESIGN_H := 320.0
-const GEAR_COUNT := 9
-const PANEL := Vector2(262, 227)
-const CLIP := Vector2(160, 131)
-const TAG := Vector2(41, 51)
-const TAG_PITCH := Vector2(46, 60)
-const SCROLL_MAX := 44.0
-const SCROLL_STEP := 22.0
-const CLOSE_SOUND := "Audio/Menu/cancel.ogg"
-const DETAIL_X := 147.0
-const DETAIL_TOP := 45.5
-const DETAIL_BOTTOM := 186.5
-const DETAIL_W := 112.0
-const DETAIL_INNER := 104.0
-const DETAIL_PAD := 3.0
-const DETAIL_ICON := 30.0
+const _Theme := preload("res://scripts/ui/manga_theme.gd")
 
-var player: BattleCharacter
-var _scale := 1.0
-var _root: Control
-var _panel := Vector2.ZERO
-var _clip: Control
-var _content: Control
-var _scroll_bar: Sprite2D
-var _name_label: Label
-var _desc_label: Label
-var _detail_box: Panel
-var _big_icon: Sprite2D
-var _buy_btn: TextureButton
-var _coin_label: Label
-var _owned_root: Control
-var _grid := {}
-var _scroll := 0.0
-var _dragging := false
-var _drag_from := 0.0
-var _drag_scroll := 0.0
-var _clip_rect := Rect2()
-var _current := -1
-var _built := false
+const CHAKRA_BLUE := Color("#1E88E5")
+const CLOSE_SOUND := "Audio/Menu/cancel.ogg"
+const SELECT_SOUND := "Audio/Menu/select.ogg"
+const BUY_SOUND := "Audio/Menu/confirm.ogg"
+
+static var _scroll_icon_cache: Texture2D = null
+
+static func gear_icon(gear_type: int) -> Texture2D:
+	if gear_type >= 0 and gear_type < 9:
+		var tex: Texture2D = UiAtlas.texture("Gears", "gear_%02d.png" % gear_type)
+		if tex != null:
+			return tex
+	if _scroll_icon_cache == null:
+		_scroll_icon_cache = _make_chakra_scroll_icon()
+	return _scroll_icon_cache
+
+static func _make_chakra_scroll_icon() -> Texture2D:
+	var img := Image.create(36, 36, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var ink := Color("#141518")
+	var paper := Color("#F4EFE6")
+	var ochre := Color("#F2A900")
+	var blue := Color("#1E88E5")
+	var blue_lt := Color("#64B5F6")
+	# Outer ink border for scroll body
+	img.fill_rect(Rect2i(7, 4, 22, 28), ink)
+	img.fill_rect(Rect2i(9, 6, 18, 24), paper)
+	# Top and bottom ochre scroll rollers
+	img.fill_rect(Rect2i(3, 3, 30, 6), ink)
+	img.fill_rect(Rect2i(4, 4, 28, 4), ochre)
+	img.fill_rect(Rect2i(3, 27, 30, 6), ink)
+	img.fill_rect(Rect2i(4, 28, 28, 4), ochre)
+	# Center chakra diamond emblem
+	for y in range(11, 25):
+		for x in range(11, 25):
+			var d: int = absi(x - 18) + absi(y - 18)
+			if d <= 6:
+				img.set_pixel(x, y, ink if d == 6 else (blue_lt if d <= 2 else blue))
+	# Horizontal ink scroll lines
+	img.fill_rect(Rect2i(11, 10, 14, 1), ink)
+	img.fill_rect(Rect2i(11, 25, 14, 1), ink)
+	return ImageTexture.create_from_image(img)
+
+var player: BattleCharacter = null
+var _root: Control = null
+var _grid_refs: Dictionary = {}
+var _detail_content: Control = null
+var _owned_row: Control = null
+var _coin_lbl: Label = null
+var _slots_lbl: Label = null
+var _buy_btn: Button = null
+var _current: int = 0
+var _built: bool = false
 
 func _ready() -> void:
-	layer = 20
+	layer = 25
 	process_mode = Node.PROCESS_MODE_WHEN_PAUSED
 	visible = false
 	_root = Control.new()
-	_root.name = "Root"
+	_root.name = "GearShopRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
-	get_viewport().size_changed.connect(_rebuild)
+	get_viewport().size_changed.connect(_on_resized)
 
 func open(for_player: BattleCharacter) -> void:
 	player = for_player
+	if _current < 0 or _current >= GameData.GEAR_INFO.size():
+		_current = 0
+	if player != null and (_current in player.gear_array):
+		for i in GameData.GEAR_INFO.size():
+			if not (i in player.gear_array):
+				_current = i
+				break
 	_rebuild()
 	visible = true
 	get_tree().paused = true
@@ -65,310 +88,475 @@ func close() -> void:
 func is_open() -> bool:
 	return visible
 
+func _on_resized() -> void:
+	if visible:
+		_rebuild()
+		_refresh()
+
+func _vp() -> Vector2:
+	var sz: Vector2 = get_viewport().get_visible_rect().size
+	if sz.x <= 1.0 or sz.y <= 1.0:
+		return Vector2(1280.0, 720.0)
+	return sz
+
 func _rebuild() -> void:
-	if _built:
-		for c in _root.get_children():
-			c.queue_free()
-	_grid.clear()
+	_grid_refs.clear()
+	for c in _root.get_children():
+		c.queue_free()
 	_built = true
-	_scroll = 0.0
-	_dragging = false
 
-	var vp := get_viewport().get_visible_rect().size
-	_scale = vp.y / DESIGN_H
-	_panel = Vector2(vp.x * 0.5, vp.y * 0.5 - 12 * _scale) - PANEL * _scale * 0.5
+	var vp: Vector2 = _vp()
 
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(dim)
+	# Dark scrim blocking battlefield clicks
+	var scrim := ColorRect.new()
+	scrim.color = Color(_Theme.INK.r, _Theme.INK.g, _Theme.INK.b, 0.78)
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(scrim)
 
-	var bg := Sprite2D.new()
-	bg.texture = UiAtlas.texture("Gears", "gears_bg.png")
-	bg.centered = false
-	bg.position = _panel
-	bg.scale = Vector2(_scale, _scale)
-	_root.add_child(bg)
+	var pw: float = minf(980.0, vp.x - 48.0)
+	var ph: float = minf(588.0, vp.y - 44.0)
+	var win := Panel.new()
+	win.size = Vector2(pw, ph)
+	win.position = (vp - win.size) * 0.5
+	win.mouse_filter = Control.MOUSE_FILTER_STOP
+	win.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.PAPER, _Theme.INK, 4, _Theme.VERMILION, Vector2(8.0, 8.0)))
+	_root.add_child(win)
 
-	_build_grid()
+	# Top Header Bar
+	var head_h: float = 64.0
+	var header := ColorRect.new()
+	header.color = _Theme.INK
+	header.position = Vector2(4.0, 4.0)
+	header.size = Vector2(pw - 8.0, head_h)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	win.add_child(header)
 
-	_scroll_bar = Sprite2D.new()
-	_scroll_bar.texture = UiAtlas.texture("Gears", "screwBar.png")
-	_scroll_bar.centered = false
-	_scroll_bar.scale = Vector2(_scale, _scale)
-	_root.add_child(_scroll_bar)
-	_update_scroll_bar()
+	var h_line := ColorRect.new()
+	h_line.color = _Theme.VERMILION
+	h_line.position = Vector2(0.0, head_h - 4.0)
+	h_line.size = Vector2(header.size.x, 4.0)
+	h_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(h_line)
 
-	_detail_box = Panel.new()
-	_detail_box.position = _panel + Vector2(DETAIL_X, DETAIL_TOP) * _scale
-	_detail_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box_style := StyleBoxFlat.new()
-	box_style.bg_color = Color(0.03, 0.04, 0.08, 0.72)
-	box_style.border_color = Color(0.5, 0.4, 0.18, 0.9)
-	box_style.set_border_width_all(1)
-	box_style.set_corner_radius_all(3)
-	_detail_box.add_theme_stylebox_override("panel", box_style)
-	_root.add_child(_detail_box)
+	var title_lbl := Label.new()
+	title_lbl.text = "GEAR SHOP"
+	title_lbl.position = Vector2(22.0, 10.0)
+	title_lbl.size = Vector2(260.0, 42.0)
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(title_lbl, 30, _Theme.PAPER, true, 2, _Theme.VERMILION)
+	header.add_child(title_lbl)
 
-	_name_label = _make_label(maxi(9, int(12 * _scale)), Color("#f2d16b"))
-	_detail_box.add_child(_name_label)
-	_desc_label = _make_label(maxi(8, int(10 * _scale)), Color.WHITE)
-	_detail_box.add_child(_desc_label)
+	# Coins & Slots Badges
+	var coin_badge := _Theme.make_badge("0 COINS", _Theme.OCHRE, _Theme.INK, _Theme.INK, 14, Vector2(3.0, 3.0))
+	coin_badge.position = Vector2(header.size.x - 418.0, 14.0)
+	coin_badge.custom_minimum_size = Vector2(150.0, 34.0)
+	coin_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(coin_badge)
+	var cb_txt := coin_badge.find_child("Text", true, false)
+	if cb_txt is Label:
+		_coin_lbl = cb_txt as Label
 
-	_big_icon = Sprite2D.new()
-	_big_icon.centered = false
-	_big_icon.scale = Vector2(_scale, _scale)
-	_detail_box.add_child(_big_icon)
+	var slot_badge := _Theme.make_badge("SLOTS 0/3", _Theme.CHARCOAL, _Theme.PAPER, _Theme.VERMILION, 13, Vector2(3.0, 3.0))
+	slot_badge.position = Vector2(header.size.x - 254.0, 14.0)
+	slot_badge.custom_minimum_size = Vector2(124.0, 34.0)
+	slot_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(slot_badge)
+	var sb_txt := slot_badge.find_child("Text", true, false)
+	if sb_txt is Label:
+		_slots_lbl = sb_txt as Label
 
-	_owned_root = Control.new()
-	_owned_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_owned_root.position = _panel
-	_root.add_child(_owned_root)
-
-	var buy := TextureButton.new()
-	buy.texture_normal = UiAtlas.texture("Gears", "gearBuy_btn.png")
-	buy.texture_pressed = UiAtlas.texture("Gears", "gearBuy_btn2.png")
-	buy.ignore_texture_size = true
-	buy.stretch_mode = TextureButton.STRETCH_SCALE
-	buy.size = Vector2(50, 20) * _scale
-	buy.position = _panel + Vector2(184, 186.5) * _scale
-	buy.pressed.connect(_on_buy)
-	_root.add_child(buy)
-	_buy_btn = buy
-
-	var close_btn := TextureButton.new()
-	close_btn.texture_normal = UiAtlas.texture("Result", "close_btn1.png")
-	close_btn.texture_pressed = UiAtlas.texture("Result", "close_btn2.png")
-	close_btn.ignore_texture_size = true
-	close_btn.stretch_mode = TextureButton.STRETCH_SCALE
-	close_btn.size = Vector2(36, 35) * _scale
-	close_btn.position = _panel + Vector2(234, -2) * _scale
+	var close_btn := _make_comic_button("✕  CLOSE", Vector2(110.0, 38.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 13)
+	close_btn.position = Vector2(header.size.x - 122.0, 12.0)
 	close_btn.pressed.connect(_on_close)
-	_root.add_child(close_btn)
+	header.add_child(close_btn)
 
-	_coin_label = Label.new()
-	_coin_label.add_theme_color_override("font_color", Color.WHITE)
-	_coin_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_coin_label.add_theme_constant_override("outline_size", 3)
-	_coin_label.add_theme_font_size_override("font_size", maxi(9, int(12 * _scale)))
-	_coin_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_coin_label.size = Vector2(60, 15) * _scale
-	_coin_label.position = _panel + Vector2(131, 189) * _scale
-	_root.add_child(_coin_label)
+	# Body split: Left 60% item grid, Right 40% detail + buy + equipped slots
+	var body_y: float = head_h + 18.0
+	var body_h: float = ph - body_y - 18.0
+	var left_w: float = floorf((pw - 52.0) * 0.59)
+	var right_x: float = 20.0 + left_w + 16.0
+	var right_w: float = pw - right_x - 20.0
 
-func _make_label(font_size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	l.add_theme_constant_override("outline_size", 3)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+	_build_grid(win, Rect2(20.0, body_y, left_w, body_h))
+	_build_detail_pane(win, Rect2(right_x, body_y, right_w, body_h))
 
-func _wrapped_height(label: Label, width: float) -> float:
-	if label.text == "":
-		return 0.0
-	label.size.x = width * _scale
-	return label.get_minimum_size().y / _scale
+func _build_grid(parent: Control, area: Rect2) -> void:
+	var frame := Panel.new()
+	frame.position = area.position
+	frame.size = area.size
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, _Theme.INK, 3, _Theme.INK, Vector2(4.0, 4.0)))
+	parent.add_child(frame)
 
-func _layout_detail() -> void:
-	var show_icon := _big_icon.texture != null
-	if not (show_icon or _name_label.text != "" or _desc_label.text != ""):
-		_detail_box.visible = false
-		return
-	_detail_box.visible = true
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(8.0, 8.0)
+	scroll.size = area.size - Vector2(16.0, 16.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	frame.add_child(scroll)
 
-	var name_fs := maxi(9, int(12 * _scale))
-	var desc_fs := maxi(8, int(10 * _scale))
-	var name_h := 0.0
-	var desc_h := 0.0
-	var icon_h := (DETAIL_ICON + 3.0) if show_icon else 0.0
-	var sep := 0.0
-	for _attempt in 6:
-		_name_label.add_theme_font_size_override("font_size", name_fs)
-		_desc_label.add_theme_font_size_override("font_size", desc_fs)
-		name_h = _wrapped_height(_name_label, DETAIL_INNER)
-		desc_h = _wrapped_height(_desc_label, DETAIL_INNER)
-		sep = 3.0 if name_h > 0.0 and desc_h > 0.0 else 0.0
-		var total := DETAIL_PAD * 2.0 + icon_h + name_h + sep + desc_h
-		if total <= DETAIL_BOTTOM - DETAIL_TOP or (name_fs <= 8 and desc_fs <= 7):
-			break
-		name_fs = maxi(8, name_fs - 1)
-		desc_fs = maxi(7, desc_fs - 1)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
 
-	_detail_box.size = Vector2(DETAIL_W,
-		DETAIL_PAD * 2.0 + icon_h + name_h + sep + desc_h) * _scale
-	_big_icon.visible = show_icon
-	if show_icon:
-		var icon_scale := DETAIL_ICON / 34.0
-		_big_icon.scale = Vector2.ONE * _scale * icon_scale
-		_big_icon.position = Vector2((DETAIL_W - DETAIL_ICON) * 0.5, DETAIL_PAD) * _scale
-	var y := DETAIL_PAD + icon_h
-	_name_label.size = Vector2(DETAIL_INNER, name_h) * _scale
-	_name_label.position = Vector2((DETAIL_W - DETAIL_INNER) * 0.5, y) * _scale
-	y += name_h + sep
-	_desc_label.size = Vector2(DETAIL_INNER, desc_h) * _scale
-	_desc_label.position = Vector2((DETAIL_W - DETAIL_INNER) * 0.5, y) * _scale
+	var card_w: float = floorf((scroll.size.x - 18.0 - 8.0) * 0.5)
+	var card_h: float = 84.0
+	for i in GameData.GEAR_INFO.size():
+		var info: Dictionary = GameData.GEAR_INFO[i]
+		var cost: int = BattleCharacter.gear_cost(i)
+		var is_chakra: bool = (i == 9)
 
-func _build_grid() -> void:
-	_clip = Control.new()
-	_clip.clip_contents = true
-	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clip.position = _panel + Vector2(4, 45.5) * _scale
-	_clip.size = CLIP * _scale
-	_clip_rect = Rect2(_clip.position, _clip.size)
-	_root.add_child(_clip)
+		var card := Panel.new()
+		card.custom_minimum_size = Vector2(card_w, card_h)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.PAPER, _Theme.CHARCOAL, 2, _Theme.INK, Vector2.ZERO))
+		grid.add_child(card)
 
-	_content = Control.new()
-	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clip.add_child(_content)
+		var icon_bg := ColorRect.new()
+		icon_bg.color = _Theme.INK
+		icon_bg.position = Vector2(8.0, 12.0)
+		icon_bg.size = Vector2(60.0, 60.0)
+		icon_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(icon_bg)
 
-	for i in GEAR_COUNT:
-		var col := i % 3
-		var row := int(i / 3.0)
-		var tag := TextureButton.new()
-		tag.name = "Gear%d" % i
-		tag.texture_normal = UiAtlas.texture("Gears",
-			"value_500.png" if i % 3 == 0 else "value_1000.png")
-		tag.ignore_texture_size = true
-		tag.stretch_mode = TextureButton.STRETCH_SCALE
-		tag.size = TAG * _scale
-		tag.position = Vector2(6 + col * TAG_PITCH.x, 4 + row * TAG_PITCH.y) * _scale
-		tag.pressed.connect(_on_select.bind(i))
-		_content.add_child(tag)
+		var icon := TextureRect.new()
+		icon.texture = gear_icon(i)
+		icon.position = Vector2(4.0, 4.0)
+		icon.size = Vector2(52.0, 52.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_bg.add_child(icon)
 
-		var icon := Sprite2D.new()
-		icon.texture = UiAtlas.texture("Gears", "gear_%02d.png" % i)
-		icon.position = Vector2(20, 21) * _scale
-		icon.scale = Vector2(_scale, _scale)
-		tag.add_child(icon)
+		var name_lbl := Label.new()
+		name_lbl.text = str(info["name"]).to_upper()
+		name_lbl.position = Vector2(76.0, 10.0)
+		name_lbl.size = Vector2(card_w - 86.0, 34.0)
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(name_lbl, 11, _Theme.INK, false, 0, _Theme.INK, true)
+		card.add_child(name_lbl)
 
-		var so := Sprite2D.new()
-		so.texture = UiAtlas.texture("Gears", "gear_so.png")
-		so.position = TAG * 0.5 * _scale
-		so.scale = Vector2(_scale, _scale)
-		so.visible = false
-		tag.add_child(so)
+		var price_lbl := Label.new()
+		price_lbl.text = "%d COINS" % cost
+		price_lbl.position = Vector2(76.0, 52.0)
+		price_lbl.size = Vector2(104.0, 20.0)
+		price_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(price_lbl, 11, _Theme.VERMILION, false, 0, _Theme.INK, true)
+		card.add_child(price_lbl)
 
-		_grid[i] = {"btn": tag, "so": so}
+		if is_chakra:
+			var tag := ColorRect.new()
+			tag.color = CHAKRA_BLUE
+			tag.position = Vector2(card_w - 64.0, 50.0)
+			tag.size = Vector2(56.0, 18.0)
+			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(tag)
+			var t_lbl := Label.new()
+			t_lbl.text = "CHAKRA"
+			t_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			t_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			t_lbl.size = tag.size
+			t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_Theme.style_label(t_lbl, 9, _Theme.PAPER, false, 0, _Theme.INK, true)
+			tag.add_child(t_lbl)
 
-func _set_scroll(value: float) -> void:
-	_scroll = clampf(value, -SCROLL_MAX, 0.0)
-	_content.position.y = _scroll * _scale
-	_update_scroll_bar()
+		var owned_ov := ColorRect.new()
+		owned_ov.color = Color(0.08, 0.08, 0.09, 0.65)
+		owned_ov.size = Vector2(card_w, card_h)
+		owned_ov.visible = false
+		owned_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(owned_ov)
 
-func _update_scroll_bar() -> void:
-	if _scroll_bar == null:
-		return
-	var t := -_scroll / SCROLL_MAX
-	_scroll_bar.position = _panel + Vector2(152.5, 50.5 + t * 36.0) * _scale
+		var owned_lbl := Label.new()
+		owned_lbl.text = "OWNED"
+		owned_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		owned_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		owned_lbl.size = owned_ov.size
+		owned_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(owned_lbl, 18, _Theme.OCHRE, true, 2, _Theme.INK)
+		owned_ov.add_child(owned_lbl)
 
-func _input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed and _clip_rect.has_point(event.position):
-				_dragging = true
-				_drag_from = event.position.y
-				_drag_scroll = _scroll
-			elif not event.pressed:
-				_dragging = false
-		elif event.pressed and _clip_rect.has_point(event.position):
-			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-				_set_scroll(_scroll + SCROLL_STEP)
-			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				_set_scroll(_scroll - SCROLL_STEP)
-			else:
-				return
-			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseMotion and _dragging:
-		_set_scroll(_drag_scroll + (event.position.y - _drag_from))
+		var idx: int = i
+		card.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				get_viewport().set_input_as_handled()
+				_on_select(idx))
+
+		_grid_refs[i] = {"panel": card, "name": name_lbl, "price": price_lbl, "owned": owned_ov}
+
+func _build_detail_pane(parent: Control, area: Rect2) -> void:
+	var inv_h: float = 104.0
+	var detail_h: float = area.size.y - inv_h - 14.0
+
+	var detail_panel := Panel.new()
+	detail_panel.position = area.position
+	detail_panel.size = Vector2(area.size.x, detail_h)
+	detail_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail_panel.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 4, _Theme.INK, Vector2(5.0, 5.0)))
+	parent.add_child(detail_panel)
+
+	_detail_content = Control.new()
+	_detail_content.position = Vector2(14.0, 14.0)
+	_detail_content.size = detail_panel.size - Vector2(28.0, 92.0)
+	_detail_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail_panel.add_child(_detail_content)
+
+	_buy_btn = _make_comic_button("BUY ITEM  ▸", Vector2(detail_panel.size.x - 32.0, 56.0),
+		_Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 20)
+	_buy_btn.position = Vector2(16.0, detail_h - 72.0)
+	_buy_btn.add_theme_font_override("font", _Theme.display_font())
+	_buy_btn.pressed.connect(_on_buy)
+	detail_panel.add_child(_buy_btn)
+
+	# Equipped Inventory Box
+	var inv_panel := Panel.new()
+	inv_panel.position = Vector2(area.position.x, area.position.y + detail_h + 14.0)
+	inv_panel.size = Vector2(area.size.x, inv_h)
+	inv_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inv_panel.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.INK, _Theme.INK, 3, _Theme.OCHRE, Vector2(4.0, 4.0)))
+	parent.add_child(inv_panel)
+
+	var inv_lbl := Label.new()
+	inv_lbl.text = "EQUIPPED GEAR  (MAX 3)"
+	inv_lbl.position = Vector2(12.0, 6.0)
+	inv_lbl.size = Vector2(area.size.x - 24.0, 18.0)
+	inv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(inv_lbl, 11, _Theme.OCHRE, false, 0, _Theme.INK, true)
+	inv_panel.add_child(inv_lbl)
+
+	_owned_row = Control.new()
+	_owned_row.position = Vector2(12.0, 28.0)
+	_owned_row.size = Vector2(area.size.x - 24.0, 64.0)
+	_owned_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inv_panel.add_child(_owned_row)
 
 func _refresh() -> void:
 	if player == null:
 		return
-	_coin_label.text = str(player.coin)
-	for i in _grid:
+	if is_instance_valid(_coin_lbl):
+		_coin_lbl.text = "%d COINS" % player.coin
+	if is_instance_valid(_slots_lbl):
+		_slots_lbl.text = "SLOTS %d/3" % player.gear_array.size()
+
+	for i in _grid_refs:
+		var ref: Dictionary = _grid_refs[i]
+		var panel: Panel = ref["panel"]
+		var name_lbl: Label = ref["name"]
+		var price_lbl: Label = ref["price"]
+		var owned_ov: ColorRect = ref["owned"]
 		var owned: bool = i in player.gear_array
-		var cell: Dictionary = _grid[i]
-		cell["so"].visible = owned
-		(cell["btn"] as TextureButton).disabled = owned
-	if _current < 0:
-		for i in GEAR_COUNT:
-			if not (i in player.gear_array):
-				_current = i
-				break
-	_show_detail(_current)
+		var selected: bool = (i == _current)
+		owned_ov.visible = owned
+
+		if selected:
+			panel.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.VERMILION, _Theme.INK, 3, _Theme.OCHRE, Vector2.ZERO))
+			name_lbl.add_theme_color_override("font_color", _Theme.PAPER)
+			price_lbl.add_theme_color_override("font_color", _Theme.OCHRE)
+		else:
+			panel.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.PAPER, _Theme.CHARCOAL, 2, _Theme.INK, Vector2.ZERO))
+			name_lbl.add_theme_color_override("font_color", _Theme.INK)
+			price_lbl.add_theme_color_override("font_color", _Theme.VERMILION)
+
+	_refresh_detail()
 	_rebuild_owned()
 
-func _show_detail(index: int) -> void:
-	if index < 0:
-		_name_label.text = ""
-		_desc_label.text = ""
-		_big_icon.texture = null
-		_buy_btn.modulate = Color(0.55, 0.55, 0.55)
-		_layout_detail()
+func _refresh_detail() -> void:
+	if not is_instance_valid(_detail_content):
 		return
-	var info: Dictionary = GameData.GEAR_INFO[index]
-	_name_label.text = str(info.name)
-	_desc_label.text = str(info.desc)
-	_big_icon.texture = UiAtlas.texture("Gears", "gear_%02d.png" % index)
-	var affordable: bool = player != null \
-		and not (index in player.gear_array) \
-		and player.coin >= BattleCharacter.gear_cost(index)
-	_buy_btn.modulate = Color.WHITE if affordable else Color(0.55, 0.55, 0.55)
-	_layout_detail()
+	for c in _detail_content.get_children():
+		c.queue_free()
+
+	if _current < 0 or _current >= GameData.GEAR_INFO.size():
+		return
+	var info: Dictionary = GameData.GEAR_INFO[_current]
+	var cost: int = BattleCharacter.gear_cost(_current)
+	var is_chakra: bool = (_current == 9)
+	var sz: Vector2 = _detail_content.size
+
+	var icon_box := ColorRect.new()
+	icon_box.color = _Theme.INK
+	icon_box.position = Vector2(0.0, 0.0)
+	icon_box.size = Vector2(88.0, 88.0)
+	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_content.add_child(icon_box)
+
+	var icon := TextureRect.new()
+	icon.texture = gear_icon(_current)
+	icon.position = Vector2(6.0, 6.0)
+	icon.size = Vector2(76.0, 76.0)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_box.add_child(icon)
+
+	var name_lbl := Label.new()
+	name_lbl.text = str(info["name"]).to_upper()
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_lbl.position = Vector2(102.0, 4.0)
+	name_lbl.size = Vector2(sz.x - 102.0, 48.0)
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(name_lbl, 20, _Theme.PAPER, true, 0, _Theme.INK)
+	_detail_content.add_child(name_lbl)
+
+	var price_badge := _Theme.make_badge("%d COINS" % cost, _Theme.OCHRE, _Theme.INK, _Theme.INK, 12, Vector2(3.0, 3.0))
+	price_badge.position = Vector2(102.0, 56.0)
+	price_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_content.add_child(price_badge)
+
+	if is_chakra:
+		var ck_lbl := Label.new()
+		ck_lbl.text = "+40 MAX CHAKRA  •  +4.5/S REGEN"
+		ck_lbl.position = Vector2(0.0, 102.0)
+		ck_lbl.size = Vector2(sz.x, 22.0)
+		ck_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(ck_lbl, 12, Color("#64B5F6"), false, 0, _Theme.INK, true)
+		_detail_content.add_child(ck_lbl)
+
+	var desc_y: float = 128.0 if is_chakra else 108.0
+	var desc_lbl := Label.new()
+	desc_lbl.text = str(info["desc"])
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.position = Vector2(0.0, desc_y)
+	desc_lbl.size = Vector2(sz.x, maxf(64.0, sz.y - desc_y))
+	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(desc_lbl, 15, _Theme.PAPER, false, 0, _Theme.INK, false)
+	_detail_content.add_child(desc_lbl)
+
+	if is_instance_valid(_buy_btn) and player != null:
+		var owned: bool = _current in player.gear_array
+		var full: bool = player.gear_array.size() >= 3
+		var afford: bool = player.coin >= cost
+		if owned:
+			_buy_btn.disabled = true
+			_buy_btn.text = "ALREADY OWNED"
+		elif full:
+			_buy_btn.disabled = true
+			_buy_btn.text = "SLOTS FULL (3/3)"
+		elif not afford:
+			_buy_btn.disabled = true
+			_buy_btn.text = "NEED %d COINS" % cost
+		else:
+			_buy_btn.disabled = false
+			_buy_btn.text = "BUY ITEM  ▸  (%d)" % cost
 
 func _rebuild_owned() -> void:
-	for c in _owned_root.get_children():
+	if not is_instance_valid(_owned_row) or player == null:
+		return
+	for c in _owned_row.get_children():
 		c.queue_free()
-	var j := 0
-	for g in player.gear_array:
-		var icon := TextureButton.new()
-		icon.texture_normal = UiAtlas.texture("Gears", "gear_%02d.png" % int(g))
-		icon.ignore_texture_size = true
-		icon.stretch_mode = TextureButton.STRETCH_SCALE
-		icon.size = Vector2(26, 26) * _scale
-		icon.position = Vector2(10 + j * 32, 186) * _scale
-		icon.pressed.connect(_on_select.bind(int(g)))
-		_owned_root.add_child(icon)
-		j += 1
+	var gap: float = 10.0
+	var slot_w: float = (_owned_row.size.x - gap * 2.0) / 3.0
+	var slot_h: float = _owned_row.size.y
+	for i in 3:
+		var box := Panel.new()
+		box.position = Vector2(i * (slot_w + gap), 0.0)
+		box.size = Vector2(slot_w, slot_h)
+		box.mouse_filter = Control.MOUSE_FILTER_STOP
+		var has_item: bool = i < player.gear_array.size()
+		box.add_theme_stylebox_override("panel", _Theme.make_box(
+			_Theme.PAPER if has_item else _Theme.CHARCOAL,
+			_Theme.OCHRE if has_item else Color("#40444C"), 2, _Theme.INK, Vector2.ZERO))
+		_owned_row.add_child(box)
+
+		if has_item:
+			var g_id: int = int(player.gear_array[i])
+			var icon := TextureRect.new()
+			icon.texture = gear_icon(g_id)
+			icon.position = Vector2(6.0, 8.0)
+			icon.size = Vector2(46.0, 46.0)
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(icon)
+
+			var gl := Label.new()
+			gl.text = str(GameData.GEAR_INFO[g_id]["name"])
+			gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			gl.position = Vector2(54.0, 8.0)
+			gl.size = Vector2(slot_w - 60.0, 46.0)
+			gl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_Theme.style_label(gl, 9, _Theme.INK, false, 0, _Theme.INK, true)
+			box.add_child(gl)
+
+			box.gui_input.connect(func(ev: InputEvent) -> void:
+				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+					get_viewport().set_input_as_handled()
+					_on_select(g_id))
+		else:
+			var el := Label.new()
+			el.text = "EMPTY"
+			el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			el.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			el.size = box.size
+			el.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_Theme.style_label(el, 10, Color("#8C929C"), false, 0, _Theme.INK, true)
+			box.add_child(el)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("pause") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B):
+		get_viewport().set_input_as_handled()
+		_on_close()
 
 func _on_select(index: int) -> void:
-	if player != null and index in player.gear_array:
-		_show_detail(index)
-		return
 	if index == _current:
 		return
-	_play("Audio/Menu/select.ogg")
+	_play(SELECT_SOUND)
 	_current = index
-	_show_detail(index)
+	_refresh()
 
 func _on_buy() -> void:
-	if player == null or _current < 0:
+	if player == null or _current < 0 or _current >= GameData.GEAR_INFO.size():
 		return
 	if _current in player.gear_array:
 		return
-	_play("Audio/Menu/confirm.ogg")
 	if player.set_gear(_current):
-		_current = -1
-	_refresh()
-	_sync_hud()
+		_play(BUY_SOUND)
+		_refresh()
+		_sync_hud()
+	else:
+		_play(CLOSE_SOUND)
 
 func _on_close() -> void:
 	_play(CLOSE_SOUND)
 	close()
 
 func _play(path: String) -> void:
-	var audio := get_node_or_null("/root/AudioManager")
+	var audio: Node = get_node_or_null("/root/AudioManager")
 	if audio != null:
-		audio.play_sfx(path)
+		audio.call("play_sfx", path)
 
 func _sync_hud() -> void:
-	var hud := BattleContext.hud()
+	var hud: Node = BattleContext.hud()
 	if hud != null and hud.has_method("refresh_gears"):
-		hud.refresh_gears()
+		hud.call("refresh_gears")
+
+func _make_comic_button(text: String, sz: Vector2, bg: Color, fg: Color,
+		hover_bg: Color, hover_fg: Color, font_px: int) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.size = sz
+	btn.custom_minimum_size = sz
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_override("font", _Theme.ui_font_heavy())
+	btn.add_theme_font_size_override("font_size", font_px)
+	btn.add_theme_color_override("font_color", fg)
+	btn.add_theme_color_override("font_hover_color", hover_fg)
+	btn.add_theme_color_override("font_pressed_color", _Theme.PAPER)
+	btn.add_theme_color_override("font_disabled_color", Color("#9EA4AE"))
+	btn.add_theme_stylebox_override("normal", _Theme.make_box(bg, _Theme.INK, 3, _Theme.INK, Vector2(4.0, 4.0)))
+	btn.add_theme_stylebox_override("hover", _Theme.make_box(hover_bg, _Theme.INK, 3, _Theme.INK, Vector2(5.0, 5.0)))
+	btn.add_theme_stylebox_override("pressed", _Theme.make_box(_Theme.INK, _Theme.OCHRE, 3, _Theme.INK, Vector2(2.0, 2.0)))
+	btn.add_theme_stylebox_override("disabled", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 2, _Theme.INK, Vector2.ZERO))
+	return btn

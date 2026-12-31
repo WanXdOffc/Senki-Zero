@@ -31,6 +31,10 @@ var _preview: String = "Naruto"
 var _target: String = "player"
 var _slots: Dictionary = {"player": 0, "enemy": 0}
 var _leaving: bool = false
+var _map_overlay: Control = null
+var _map_preview_box: Control = null
+var _map_card_refs: Dictionary = {}
+var _selected_map_id: int = 0
 var _showcase_tw: Tween = null
 var _flash_tw: Tween = null
 
@@ -821,11 +825,266 @@ func _on_random_fill() -> void:
 func _on_start_battle() -> void:
 	if _leaving:
 		return
+	_play_sfx(SFX_CONFIRM)
+	_open_map_select()
+
+func _open_map_select() -> void:
+	if _map_overlay != null and is_instance_valid(_map_overlay):
+		return
+	_map_card_refs.clear()
+	var vp: Vector2 = _vp()
+	_map_overlay = Control.new()
+	_map_overlay.name = "MapSelectOverlay"
+	_map_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_map_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_map_overlay)
+
+	var scrim := ColorRect.new()
+	scrim.color = Color(_Theme.INK.r, _Theme.INK.g, _Theme.INK.b, 0.86)
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_map_overlay.add_child(scrim)
+
+	var pw: float = minf(980.0, vp.x - 48.0)
+	var ph: float = minf(566.0, vp.y - 44.0)
+	var win := Panel.new()
+	win.size = Vector2(pw, ph)
+	win.position = (vp - win.size) * 0.5
+	win.mouse_filter = Control.MOUSE_FILTER_STOP
+	win.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.PAPER, _Theme.INK, 4, _Theme.VERMILION, Vector2(8.0, 8.0)))
+	_map_overlay.add_child(win)
+
+	# Header
+	var header := ColorRect.new()
+	header.color = _Theme.INK
+	header.position = Vector2(4.0, 4.0)
+	header.size = Vector2(pw - 8.0, 62.0)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	win.add_child(header)
+
+	var h_line := ColorRect.new()
+	h_line.color = _Theme.OCHRE
+	h_line.position = Vector2(0.0, 58.0)
+	h_line.size = Vector2(header.size.x, 4.0)
+	h_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(h_line)
+
+	var ttl := Label.new()
+	ttl.text = "SELECT ARENA"
+	ttl.position = Vector2(22.0, 8.0)
+	ttl.size = Vector2(360.0, 44.0)
+	ttl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ttl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(ttl, 32, _Theme.PAPER, true, 2, _Theme.VERMILION)
+	header.add_child(ttl)
+
+	var close_btn := _make_comic_button("◂  BACK", Vector2(124.0, 38.0), _Theme.PAPER, _Theme.INK, _Theme.VERMILION, _Theme.PAPER, 13)
+	close_btn.position = Vector2(header.size.x - 138.0, 11.0)
+	close_btn.pressed.connect(_close_map_select)
+	header.add_child(close_btn)
+
+	# Large Arena Preview Stage
+	var prev_h: float = ph - 266.0
+	var prev_frame := Panel.new()
+	prev_frame.position = Vector2(22.0, 82.0)
+	prev_frame.size = Vector2(pw - 44.0, prev_h)
+	prev_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prev_frame.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 4, _Theme.INK, Vector2(5.0, 5.0)))
+	win.add_child(prev_frame)
+
+	_map_preview_box = Control.new()
+	_map_preview_box.position = Vector2(4.0, 4.0)
+	_map_preview_box.size = prev_frame.size - Vector2(8.0, 8.0)
+	_map_preview_box.clip_contents = true
+	_map_preview_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prev_frame.add_child(_map_preview_box)
+
+	# Horizontal Row of Map Cards (Random + 5 Arenas)
+	var cfg: Node = get_node_or_null("/root/GameConfig")
+	var maps_list: Array = cfg.MAPS if cfg != null else []
+	var card_count: int = maxi(1, maps_list.size())
+	var gap: float = 10.0
+	var card_w: float = (pw - 44.0 - gap * (card_count - 1)) / float(card_count)
+	var card_y: float = 82.0 + prev_h + 16.0
+	var card_h: float = 92.0
+
+	for i in maps_list.size():
+		var m: Dictionary = maps_list[i]
+		var m_id: int = int(m["id"])
+		var m_name: String = str(m["name"])
+		var m_bg: String = str(m.get("bg", ""))
+
+		var card := Panel.new()
+		card.position = Vector2(22.0 + i * (card_w + gap), card_y)
+		card.size = Vector2(card_w, card_h)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.add_theme_stylebox_override("panel", _Theme.make_box(_Theme.CHARCOAL, _Theme.INK, 3, _Theme.INK, Vector2.ZERO))
+		win.add_child(card)
+
+		if m_bg != "" and ResourceLoader.exists(m_bg):
+			var tr := TextureRect.new()
+			tr.texture = load(m_bg) as Texture2D
+			tr.position = Vector2(3.0, 3.0)
+			tr.size = Vector2(card_w - 6.0, card_h - 30.0)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(tr)
+		else:
+			var r_bg := ColorRect.new()
+			r_bg.color = _Theme.VERMILION
+			r_bg.position = Vector2(3.0, 3.0)
+			r_bg.size = Vector2(card_w - 6.0, card_h - 30.0)
+			r_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(r_bg)
+			var q := Label.new()
+			q.text = "?"
+			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			q.size = r_bg.size
+			q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_Theme.style_label(q, 38, _Theme.OCHRE, true, 3, _Theme.INK)
+			r_bg.add_child(q)
+
+		var plate := ColorRect.new()
+		plate.color = _Theme.INK
+		plate.position = Vector2(2.0, card_h - 26.0)
+		plate.size = Vector2(card_w - 4.0, 24.0)
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(plate)
+
+		var lbl := Label.new()
+		lbl.text = m_name
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.size = plate.size
+		lbl.clip_text = true
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(lbl, 9, _Theme.PAPER, false, 0, _Theme.INK, true)
+		plate.add_child(lbl)
+
+		card.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				get_viewport().set_input_as_handled()
+				_selected_map_id = m_id
+				_play_sfx(SFX_SELECT)
+				_refresh_map_select())
+
+		_map_card_refs[m_id] = {"panel": card, "plate": plate}
+
+	# Bottom Actions
+	var back_heroes_btn := _make_comic_button("◂  BACK TO HEROES", Vector2(220.0, 50.0), _Theme.CHARCOAL, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 14)
+	back_heroes_btn.position = Vector2(22.0, ph - 66.0)
+	back_heroes_btn.pressed.connect(_close_map_select)
+	win.add_child(back_heroes_btn)
+
+	var fight_btn := _make_comic_button("FIGHT!  ▸", Vector2(260.0, 52.0), _Theme.VERMILION, _Theme.PAPER, _Theme.OCHRE, _Theme.INK, 24)
+	fight_btn.position = Vector2(pw - 282.0, ph - 67.0)
+	fight_btn.add_theme_font_override("font", _Theme.display_font())
+	fight_btn.pressed.connect(_confirm_map_and_launch)
+	win.add_child(fight_btn)
+
+	_refresh_map_select()
+
+func _refresh_map_select() -> void:
+	var cfg: Node = get_node_or_null("/root/GameConfig")
+	if cfg == null or not is_instance_valid(_map_preview_box):
+		return
+	for c in _map_preview_box.get_children():
+		c.queue_free()
+
+	var info: Dictionary = cfg.call("get_map_info", _selected_map_id)
+	var sz: Vector2 = _map_preview_box.size
+	var bg_path: String = str(info.get("bg", ""))
+
+	if bg_path != "" and ResourceLoader.exists(bg_path):
+		var tr := TextureRect.new()
+		tr.texture = load(bg_path) as Texture2D
+		tr.size = sz
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map_preview_box.add_child(tr)
+	else:
+		# 5-arena diagonal collage for Random Map
+		var strip_w: float = sz.x / 5.0
+		for i in 5:
+			var p: String = "res://assets/maps/map_bg%d.png" % (i + 1)
+			if ResourceLoader.exists(p):
+				var str_tr := TextureRect.new()
+				str_tr.texture = load(p) as Texture2D
+				str_tr.position = Vector2(i * strip_w, 0.0)
+				str_tr.size = Vector2(strip_w + 2.0, sz.y)
+				str_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				str_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				str_tr.modulate = Color(0.75, 0.72, 0.70, 1.0)
+				str_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_map_preview_box.add_child(str_tr)
+		var q := Label.new()
+		q.text = "?"
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q.size = Vector2(sz.x, sz.y - 68.0)
+		q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_Theme.style_label(q, 110, _Theme.OCHRE, true, 6, _Theme.INK)
+		_map_preview_box.add_child(q)
+
+	var strip := ColorRect.new()
+	strip.color = Color(_Theme.INK.r, _Theme.INK.g, _Theme.INK.b, 0.90)
+	strip.position = Vector2(0.0, sz.y - 68.0)
+	strip.size = Vector2(sz.x, 68.0)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_preview_box.add_child(strip)
+
+	var top_acc := ColorRect.new()
+	top_acc.color = _Theme.VERMILION if _selected_map_id == 0 else _Theme.OCHRE
+	top_acc.size = Vector2(sz.x, 4.0)
+	top_acc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.add_child(top_acc)
+
+	var n_lbl := Label.new()
+	n_lbl.text = str(info.get("name", "RANDOM MAP"))
+	n_lbl.position = Vector2(20.0, 10.0)
+	n_lbl.size = Vector2(sz.x - 40.0, 30.0)
+	n_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(n_lbl, 24, _Theme.PAPER, true, 2, _Theme.INK)
+	strip.add_child(n_lbl)
+
+	var s_lbl := Label.new()
+	s_lbl.text = str(info.get("sub", ""))
+	s_lbl.position = Vector2(22.0, 40.0)
+	s_lbl.size = Vector2(sz.x - 44.0, 22.0)
+	s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_Theme.style_label(s_lbl, 13, _Theme.OCHRE, false, 0, _Theme.INK, true)
+	strip.add_child(s_lbl)
+
+	for m_id in _map_card_refs:
+		var ref: Dictionary = _map_card_refs[m_id]
+		var panel: Panel = ref["panel"]
+		var plate: ColorRect = ref["plate"]
+		var is_sel: bool = (int(m_id) == _selected_map_id)
+		panel.add_theme_stylebox_override("panel", _Theme.make_box(
+			_Theme.VERMILION if is_sel else _Theme.CHARCOAL,
+			_Theme.OCHRE if is_sel else _Theme.INK,
+			4 if is_sel else 2, _Theme.VERMILION if is_sel else _Theme.INK, Vector2.ZERO))
+		plate.color = _Theme.VERMILION if is_sel else _Theme.INK
+
+func _close_map_select() -> void:
+	_play_sfx(SFX_CANCEL)
+	if _map_overlay != null and is_instance_valid(_map_overlay):
+		_map_overlay.queue_free()
+	_map_overlay = null
+	_map_card_refs.clear()
+
+func _confirm_map_and_launch() -> void:
+	if _leaving:
+		return
 	_leaving = true
 	_fill_empty_slots_randomly()
 	var cfg: Node = get_node_or_null("/root/GameConfig")
 	if cfg != null:
-		cfg.call("randomize_map")
+		cfg.call("set_map_selection", _selected_map_id)
 	_play_sfx(SFX_CONFIRM2)
 	ScreenFx.transition_to_scene(LOAD_SCENE, 0.35, _Theme.INK)
 
@@ -851,7 +1110,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
-		_on_back()
+		if _map_overlay != null and is_instance_valid(_map_overlay):
+			_close_map_select()
+		else:
+			_on_back()
 
 # ---------------------------------------------------------------------------
 # Widget & Audio Helpers

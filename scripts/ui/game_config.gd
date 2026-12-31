@@ -8,6 +8,15 @@ const DIFFICULTIES := ["easy", "normal", "hard", "hardcore"]
 const MAP_MIN := 1
 const MAP_MAX := 5
 
+const MAPS: Array[Dictionary] = [
+	{"id": 0, "name": "RANDOM MAP", "sub": "Pick a random arena", "bg": ""},
+	{"id": 1, "name": "KONOHA FOREST", "sub": "Training grounds outside the leaf", "bg": "res://assets/maps/map_bg1.png"},
+	{"id": 2, "name": "HIDDEN RAIN", "sub": "Dark pillared bridge over deep water", "bg": "res://assets/maps/map_bg2.png"},
+	{"id": 3, "name": "SUNAGAKURE CANYON", "sub": "Desert cliffs under bright skies", "bg": "res://assets/maps/map_bg3.png"},
+	{"id": 4, "name": "AKATSUKI HIDEOUT", "sub": "Torchlit crimson stone chamber", "bg": "res://assets/maps/map_bg4.png"},
+	{"id": 5, "name": "LAND OF IRON", "sub": "Snowy pass marked by ancient blades", "bg": "res://assets/maps/map_bg5.png"},
+]
+
 var player_roster: Array = [""]
 var enemy_roster: Array = [""]
 var map_id := 1
@@ -99,6 +108,19 @@ func first_empty_slot(side: String) -> int:
 
 func randomize_map() -> void:
 	map_id = randi_range(MAP_MIN, MAP_MAX)
+
+func set_map_selection(selected_id: int) -> void:
+	if selected_id <= 0:
+		randomize_map()
+	else:
+		map_id = clampi(selected_id, MAP_MIN, MAP_MAX)
+	changed.emit()
+
+func get_map_info(id: int) -> Dictionary:
+	for entry in MAPS:
+		if int(entry["id"]) == id:
+			return entry
+	return MAPS[1]
 
 func set_player(cname: String) -> void:
 	player_name = cname

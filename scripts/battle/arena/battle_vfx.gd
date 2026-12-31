@@ -47,6 +47,24 @@ func spawn_heal_text(pos: Vector2, amount: int) -> void:
 	tw.tween_property(label, "modulate:a", 0.0, 0.55)
 	tw.chain().tween_callback(label.queue_free)
 
+func spawn_status_text(pos: Vector2, text: String, color: Color) -> void:
+	if text == "":
+		return
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color("#141518"))
+	label.add_theme_constant_override("outline_size", 3)
+	label.position = pos + Vector2(-24.0, -20.0)
+	label.z_index = 210
+	b.add_child(label)
+	var tw: Tween = label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "position:y", label.position.y - 20.0, 0.65)
+	tw.tween_property(label, "modulate:a", 0.0, 0.65)
+	tw.chain().tween_callback(label.queue_free)
+
 func spawn_coin_display(pos: Vector2, amount: int) -> void:
 	var holder := Node2D.new()
 	holder.position = pos
