@@ -2,9 +2,13 @@ class_name BattleVfx
 extends RefCounted
 
 const MAX_AFTERIMAGES := 20
+const MAX_IMPACT_GLOWS := 16
 
 var b: Node2D
 var _active_afterimages: int = 0
+var _active_glows: int = 0
+static var _glow_tex: Texture2D = null
+static var _glow_mat: CanvasItemMaterial = null
 var _ougi_layer: CanvasLayer = null
 var _ougi_blend: Polygon2D = null
 var _ougi_caster: Node2D = null
@@ -136,6 +140,57 @@ func spawn_afterimage_ghost(unit: Node2D, tint: Color) -> void:
 		_active_afterimages = maxi(0, _active_afterimages - 1)
 		if is_instance_valid(ghost):
 			ghost.queue_free())
+
+static func _get_impact_glow_assets() -> void:
+	if _glow_tex == null:
+		var size := 48
+		var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+		var center := float(size - 1) * 0.5
+		for y in range(size):
+			for x in range(size):
+				var d: float = Vector2(float(x) - center, float(y) - center).length() / center
+				if d >= 1.0:
+					img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 0.0))
+					continue
+				var core: float = pow(clampf(1.0 - d, 0.0, 1.0), 2.4)
+				var ring: float = exp(-pow((d - 0.62) / 0.13, 2.0)) * 0.72
+				var a: float = clampf(core + ring, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+		_glow_tex = ImageTexture.create_from_image(img)
+	if _glow_mat == null:
+		_glow_mat = CanvasItemMaterial.new()
+		_glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+func spawn_impact_glow(pos: Vector2, color: Color, big: bool = false) -> void:
+	var gm: Node = b.get_node_or_null("/root/GraphicsManager")
+	if gm == null or str(gm.get("preset")) != "hd":
+		return
+	if _active_glows >= MAX_IMPACT_GLOWS:
+		return
+	_get_impact_glow_assets()
+	_active_glows += 1
+	var glow := Sprite2D.new()
+	glow.name = "ImpactGlow"
+	glow.texture = _glow_tex
+	glow.material = _glow_mat
+	glow.global_position = pos
+	glow.scale = Vector2.ONE * 0.35
+	glow.modulate = Color(color.r, color.g, color.b, 0.85)
+	glow.z_index = 215
+	glow.add_to_group("vfx")
+	b.add_child(glow)
+	if _ougi_layer != null:
+		glow.visible = false
+		_ougi_hidden_fx.append(glow)
+	var end_scale: float = 1.75 if big else 1.25
+	var tw: Tween = glow.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(glow, "scale", Vector2.ONE * end_scale, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(glow, "modulate:a", 0.0, 0.18)
+	tw.chain().tween_callback(func() -> void:
+		_active_glows = maxi(0, _active_glows - 1)
+		if is_instance_valid(glow):
+			glow.queue_free())
 
 func spawn_effect(effect_type: String, source: Node2D) -> void:
 	var spec: Dictionary = EffectDefs.resolve(effect_type)

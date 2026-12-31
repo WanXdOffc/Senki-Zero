@@ -405,6 +405,18 @@ func apply_damage(attacker: Node2D, override_value: int = -1, effect_override: S
 	spawn_damage_text(real, critical, attacker)
 	if str(attacker.role) != "Frog" and str(u.role) != "Frog":
 		spawn_hit_spark(hit_type)
+		if real > 0:
+			var battle_fx: Node = BattleContext.battle()
+			if battle_fx != null and battle_fx.has_method("spawn_impact_glow"):
+				var glow_pos: Vector2 = u.global_position + Vector2(0.0, -float(u.body_h) * 0.5)
+				var is_ougi_fx: bool = (int(attacker.state) == St.OATTACK or int(attacker.state) == St.O2ATTACK) \
+					or (atk_owner != null and (int(atk_owner.state) == St.OATTACK or int(atk_owner.state) == St.O2ATTACK))
+				if is_ougi_fx:
+					battle_fx.call("spawn_impact_glow", glow_pos, Color("#F2A900"), true)
+				elif int(attacker.state) == St.SATTACK:
+					battle_fx.call("spawn_impact_glow", glow_pos, Color("#64B5F6"), false)
+				elif hit_type in ["f_hit", "f2_hit", "bf_hit", "o_hit", "o2_hit", "ob_hit"]:
+					battle_fx.call("spawn_impact_glow", glow_pos, Color("#FF7043"), false)
 	if int(u.hp) <= 0:
 		if BattleOverrides.on_lethal(u):
 			return

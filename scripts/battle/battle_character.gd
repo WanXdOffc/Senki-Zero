@@ -282,6 +282,8 @@ var _hp_bar: Node2D
 var _hp_fill: Sprite2D
 var _hp_bottom: Sprite2D
 var _shadow: Sprite2D
+static var _shadow_tex: Texture2D = null
+var _shadow_base_scale: float = 1.0
 var _heart_effect: Sprite2D
 var _bamen_effect: Sprite2D
 var _bamen_off := 0.0
@@ -1384,24 +1386,75 @@ func _sync_sprite_offset() -> void:
 	var ax := sprite_anchor_x if not sprite.flip_h else 1.0 - sprite_anchor_x
 	sprite.offset = Vector2(-tex.get_width() * ax, -tex.get_height() * (1.0 - sprite_anchor_y))
 
+static func _get_ground_shadow_texture() -> Texture2D:
+	if _shadow_tex != null:
+		return _shadow_tex
+	var w := 56
+	var h := 18
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var cx := float(w - 1) * 0.5
+	var cy := float(h - 1) * 0.5
+	for y in range(h):
+		for x in range(w):
+			var dx: float = (float(x) - cx) / (cx + 0.5)
+			var dy: float = (float(y) - cy) / (cy + 0.5)
+			var d: float = sqrt(dx * dx + dy * dy)
+			if d >= 1.0:
+				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+			else:
+				var falloff: float = clampf(1.0 - d, 0.0, 1.0)
+				var a: float = smoothstep(0.0, 1.0, falloff) * 0.88
+				img.set_pixel(x, y, Color(0.05, 0.05, 0.07, a))
+	_shadow_tex = ImageTexture.create_from_image(img)
+	return _shadow_tex
+
 func _setup_shadow() -> void:
-	if _shadow != null or role not in ["Hero", "Clone", "Mon", "Kugutsu"]:
+	if _shadow != null or role not in ["Hero", "Frog", "Clone", "Mon", "Kugutsu"]:
 		return
-	var tex := UiAtlas.texture("Effects/Shadows", "shadows")
+	var tex := _get_ground_shadow_texture()
 	if tex == null:
 		return
 	_shadow = Sprite2D.new()
-	_shadow.name = "Shadow"
+	_shadow.name = "GroundShadow"
 	_shadow.texture = tex
+	_shadow.centered = true
 	_shadow.show_behind_parent = true
+	_shadow.z_index = -1
+	_shadow_base_scale = clampf(float(body_w) / 64.0, 0.65, 1.40)
+	_shadow.scale = Vector2.ONE * _shadow_base_scale
+	_shadow.modulate = Color(1.0, 1.0, 1.0, 0.62)
 	add_child(_shadow)
 	move_child(_shadow, 0)
 
 func _update_shadow() -> void:
 	if _shadow == null:
 		return
-	var airborne := state in [St.FLOAT, St.JUMP, St.AIRHURT]
-	_shadow.visible = not airborne and not is_dead and is_shown
+	if is_dead or not is_shown:
+		_shadow.visible = false
+		return
+	_shadow.visible = true
+	_shadow_base_scale = clampf(float(body_w) / 64.0, 0.65, 1.40)
+	var gm: Node = get_node_or_null("/root/GraphicsManager")
+	var is_low: bool = gm != null and str(gm.get("preset")) == "low"
+	if is_low:
+		_shadow.position = Vector2.ZERO
+		_shadow.scale = Vector2.ONE * _shadow_base_scale
+		_shadow.modulate.a = 0.52
+		return
+	var airborne: bool = _arc_active or state in [St.FLOAT, St.JUMP, St.AIRHURT]
+	var air_h := 0.0
+	if airborne:
+		var ground_y := global_position.y
+		if _arc_active and _arc_dur > 0.0:
+			var p: float = clampf(_arc_t / _arc_dur, 0.0, 1.0)
+			ground_y = lerpf(_arc_from.y, _arc_to.y, p)
+		elif origin_y != 0.0:
+			ground_y = origin_y
+		air_h = maxf(0.0, ground_y - global_position.y)
+	var t: float = clampf(air_h / 96.0, 0.0, 1.0)
+	_shadow.position = Vector2(0.0, air_h)
+	_shadow.scale = Vector2.ONE * (_shadow_base_scale * lerpf(1.0, 0.45, t))
+	_shadow.modulate.a = lerpf(0.62, 0.22, t)
 
 func _spawn_afterimage() -> void:
 	if sprite == null or sprite.sprite_frames == null:

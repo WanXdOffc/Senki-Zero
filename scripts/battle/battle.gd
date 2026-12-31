@@ -2,6 +2,7 @@ extends Node2D
 
 const _BattleSpawner := preload("res://scripts/battle/arena/battle_spawner.gd")
 const _BattleVfx := preload("res://scripts/battle/arena/battle_vfx.gd")
+const _BattleAtmosphere := preload("res://scripts/battle/arena/battle_atmosphere.gd")
 
 @export var map_id: int = 1
 @export var mode_id: String = "1v1"
@@ -34,6 +35,7 @@ const BACKDROP_Y := 192.0
 
 var _spawner: RefCounted
 var _vfx: RefCounted
+var _atmosphere: RefCounted
 
 var _finished := false
 var _elapsed := 0.0
@@ -82,12 +84,15 @@ var training_dummy_attack := false
 func _init() -> void:
 	_spawner = _BattleSpawner.new(self)
 	_vfx = _BattleVfx.new(self)
+	_atmosphere = _BattleAtmosphere.new()
 
 func _enter_tree() -> void:
 	BattleContext.register(self)
 
 func _exit_tree() -> void:
 	_restore_time_scale(true)
+	if _atmosphere != null:
+		_atmosphere.cleanup()
 	BattleContext.clear(self)
 	UnitLoader.clear_cache()
 	var audio := get_node_or_null("/root/AudioManager")
@@ -218,6 +223,8 @@ func training_heal_reset() -> void:
 func _process(delta: float) -> void:
 	_tick_camera_focus(delta)
 	_tick_camera_smooth(delta)
+	if _atmosphere != null and _camera != null and is_instance_valid(_camera):
+		_atmosphere.tick(delta, _camera.get_screen_center_position(), get_viewport().get_visible_rect().size)
 	if _finished:
 		return
 	_elapsed += delta
@@ -296,6 +303,8 @@ func _setup_map() -> void:
 	_set_camera_zoom()
 	if bool(_mode.get("towers", true)):
 		_spawner.spawn_towers(info)
+	if _atmosphere != null:
+		_atmosphere.setup(self, map_id)
 	_setup_minimap()
 
 func _setup_minimap() -> void:
@@ -688,3 +697,6 @@ func spawn_effect(effect_type: String, source: BattleCharacter) -> void:
 
 func spawn_afterimage_ghost(unit: BattleCharacter, tint: Color) -> void:
 	_vfx.spawn_afterimage_ghost(unit, tint)
+
+func spawn_impact_glow(pos: Vector2, color: Color, big: bool = false) -> void:
+	_vfx.spawn_impact_glow(pos, color, big)
