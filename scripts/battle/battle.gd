@@ -6,11 +6,11 @@ extends Node2D
 @export var frog_enabled: bool = true
 @export var frog_interval: float = 15.0
 @export var frog_count: int = 6
-@onready var player: BattleCharacter = $Player
-@onready var enemy: BattleCharacter = $Enemy
-@onready var status: Label = get_node_or_null("HUD/Status")
-@onready var result: Label = $HUD/Result
-@onready var _camera: Camera2D = get_node_or_null("Player/Camera")
+@onready var _map_layer: Node2D = get_node_or_null("MapLayer")
+@onready var _battle_hud: BattleHUD = get_node_or_null("BattleHUD") as BattleHUD
+var player: BattleCharacter = null
+var enemy: BattleCharacter = null
+var _camera: Camera2D = null
 var _cam_focus: BattleCharacter = null
 var _cam_focus_t := 0.0
 
@@ -70,21 +70,27 @@ var training_no_cd := false
 var training_speed := false
 var training_dummy_attack := false
 
+func _enter_tree() -> void:
+	BattleContext.register(self)
+
+func _exit_tree() -> void:
+	BattleContext.clear(self)
+	UnitLoader.clear_cache()
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null and not bool(audio.is_preload_enabled()):
+		audio.clear_stream_cache()
+
 func _ready() -> void:
+	BattleContext.register(self, _battle_hud)
 	_apply_config()
 	_start_bgm()
 	_build_backdrop()
 	_setup_map()
 	_setup_directors()
 	get_viewport().size_changed.connect(_set_camera_zoom)
-	if is_instance_valid(player):
-		player.health_changed.connect(_update_hud)
-	if is_instance_valid(enemy):
-		enemy.health_changed.connect(_update_hud)
 	if frog_enabled:
 		_spawn_frog_wave()
 		_frog_timer = frog_interval
-	_update_hud(0, 0)
 
 func _apply_config() -> void:
 	var cfg := get_node_or_null("/root/GameConfig")
@@ -245,9 +251,9 @@ func _setup_map() -> void:
 		return
 	_build_map_layers(info)
 	_set_arena(info)
+	_build_squads(info)
 	_set_camera_limits()
 	_set_camera_zoom()
-	_build_squads(info)
 	if bool(_mode.get("towers", true)):
 		_spawn_towers(info)
 	_setup_minimap()
@@ -413,16 +419,16 @@ func _place_backdrop() -> void:
 	_backdrop.position = Vector2(0.0, (320.0 - BACKDROP_Y - BACKDROP_H) * s)
 
 func _build_map_layers(info: Dictionary) -> void:
-	for old_name in ["MapFloor", "MapTree", "MapTower"]:
-		var old := get_node_or_null(old_name)
-		if old != null:
-			old.free()
+	var map_parent: Node2D = _map_layer if is_instance_valid(_map_layer) else self
+	if is_instance_valid(_map_layer):
+		for child in _map_layer.get_children():
+			child.queue_free()
 
 	var packed := _map_scene()
 	if packed != null:
-		_spawn_tilemap_layers(packed)
+		_spawn_tilemap_layers(packed, map_parent)
 		return
-	_build_map_layers_png(info)
+	_build_map_layers_png(info, map_parent)
 
 func _map_scene() -> PackedScene:
 	var path := "res://assets/maps/%d.tmx" % map_id
@@ -430,12 +436,12 @@ func _map_scene() -> PackedScene:
 		return load(path) as PackedScene
 	return null
 
-func _spawn_tilemap_layers(packed: PackedScene) -> void:
+func _spawn_tilemap_layers(packed: PackedScene, map_parent: Node2D) -> void:
 	var map_root := packed.instantiate() as Node2D
 	if map_root == null:
 		return
 	map_root.name = "Map"
-	add_child(map_root)
+	map_parent.add_child(map_root)
 	var z := -100
 	for child in map_root.get_children():
 		if not (child is TileMapLayer):
@@ -448,7 +454,7 @@ func _spawn_tilemap_layers(packed: PackedScene) -> void:
 		child.z_index = z
 		z += 10
 
-func _build_map_layers_png(info: Dictionary) -> void:
+func _build_map_layers_png(info: Dictionary, map_parent: Node2D) -> void:
 	var center := MapLoader.map_pixel_size(info) * 0.5
 	var z := -100
 	for layer in info.get("layers", []):
@@ -464,7 +470,7 @@ func _build_map_layers_png(info: Dictionary) -> void:
 		sprite.position = center
 		sprite.z_index = z
 		sprite.add_to_group("map_layer")
-		add_child(sprite)
+		map_parent.add_child(sprite)
 		z += 10
 
 func _build_squads(info: Dictionary) -> void:
@@ -490,24 +496,41 @@ func _build_squads(info: Dictionary) -> void:
 		p_pos = [Vector2(mid_x - 80.0 * dir, mid_y)]
 		e_pos = [Vector2(mid_x + 80.0 * dir, mid_y)]
 
-	_configure_hero(player, p_names[0], _player_team, p_pos[0], true)
-	_configure_hero(enemy, e_names[0], _enemy_team, e_pos[0], false)
+	player = _spawn_hero(p_names[0], _player_team, p_pos[0], true, "Player")
+	enemy = _spawn_hero(e_names[0], _enemy_team, e_pos[0], false, "Enemy")
+	if is_instance_valid(player):
+		_camera = Camera2D.new()
+		_camera.name = "Camera"
+		player.add_child(_camera)
+		_camera.position = Vector2.ZERO
+		_camera.make_current()
+		var h := _hud()
+		if h != null:
+			h.set_player(player)
 	for i in range(1, p_names.size()):
 		_spawn_hero(p_names[i], _player_team, p_pos[i])
 	for i in range(1, e_names.size()):
 		_spawn_hero(e_names[i], _enemy_team, e_pos[i])
 
-func _configure_hero(hero: BattleCharacter, unit_name: String, team: int, pos: Vector2, is_controlled: bool) -> void:
-	if hero == null:
-		return
+func _spawn_hero(unit_name: String, team: int, pos: Vector2, is_controlled: bool = false, node_name: String = "") -> BattleCharacter:
+	var resolved := UnitLoader.resolve(unit_name, "Ninja")
+	if resolved.data == null:
+		push_warning("Battle: cannot spawn hero '%s'" % unit_name)
+		return null
+	var packed: PackedScene = load(UNIT_SCENE)
+	if packed == null:
+		return null
+	var hero: BattleCharacter = packed.instantiate()
+	if node_name != "":
+		hero.name = node_name
+	hero.unit_data = resolved.data
+	hero.frames = resolved.frames
+	hero.role = "Hero"
 	hero.team = team
 	hero.is_player = is_controlled
 	hero.ai_enabled = (not is_controlled) and (not training_mode or training_dummy_attack)
 	if not is_controlled and team == _enemy_team and not training_mode and GameModes.has_difficulty(mode_id):
 		hero.set_difficulty_profile(difficulty_cfg)
-	else:
-		hero.set_difficulty_profile({})
-	hero.load_unit(unit_name)
 	hero.reborn_enabled = true
 	hero.reborn_time = respawn_seconds
 	hero._base_reborn = respawn_seconds
@@ -515,9 +538,13 @@ func _configure_hero(hero: BattleCharacter, unit_name: String, team: int, pos: V
 	hero.respawn_swap = bool(_mode.get("respawn_swap", false))
 	hero.fixed_reborn = bool(_mode.get("fixed_reborn", false))
 	hero.spawn_point = pos
+	_apply_arena(hero)
+	add_child(hero)
 	hero.global_position = pos
 	hero._set_facing(1 if team == TEAM_KONOHA else -1)
-	_apply_arena(hero)
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.preload_group(unit_name)
 	if mode_id == "1v1":
 		hero.coin = 3000
 		hero.set_experience(2500.0)
@@ -525,34 +552,6 @@ func _configure_hero(hero: BattleCharacter, unit_name: String, team: int, pos: V
 		hero.set_hp(hero.max_hp)
 	if hero.ai_enabled:
 		hero.try_instant_buy_gear()
-	if not hero.died.is_connected(_on_died):
-		hero.died.connect(_on_died)
-	_heroes.append(hero)
-	_team_heroes[team].append(hero)
-
-func _spawn_hero(unit_name: String, team: int, pos: Vector2) -> BattleCharacter:
-	var hero := _spawn_unit(unit_name, "Ninja", "Hero", team, pos)
-	if hero == null:
-		return null
-	hero.is_player = false
-	hero.ai_enabled = true
-	if team == _enemy_team and not training_mode and GameModes.has_difficulty(mode_id):
-		hero.set_difficulty_profile(difficulty_cfg)
-		hero._reapply_difficulty_after_spawn()
-	hero.reborn_enabled = true
-	hero.reborn_time = respawn_seconds
-	hero._base_reborn = respawn_seconds
-	hero.gear_enabled = bool(_mode.get("gear", true))
-	hero.respawn_swap = bool(_mode.get("respawn_swap", false))
-	hero.fixed_reborn = bool(_mode.get("fixed_reborn", false))
-	hero.spawn_point = pos
-	hero._set_facing(1 if team == TEAM_KONOHA else -1)
-	_apply_arena(hero)
-	if mode_id == "1v1":
-		hero.coin = 3000
-		hero.set_experience(2500.0)
-		hero._increase_ckr(25000)
-	hero.try_instant_buy_gear()
 	if not hero.died.is_connected(_on_died):
 		hero.died.connect(_on_died)
 	_heroes.append(hero)
@@ -736,8 +735,8 @@ func _spawn_frog_side(team: int, frog_name: String, base_x: float) -> void:
 		frog.main_pos_y = y
 		frog.allow_skills = false
 		frog.ai_enabled = true
-		frog.arena_min_y = player.arena_min_y
-		frog.arena_max_y = player.arena_max_y
+		frog.arena_min_y = player.arena_min_y if is_instance_valid(player) else _map_size.y * 0.45
+		frog.arena_max_y = player.arena_max_y if is_instance_valid(player) else _map_size.y
 		frog._set_facing(1 if team == TEAM_KONOHA else -1)
 
 func _on_tower_damaged(_hp: int, _max_hp: int, tower: BattleCharacter) -> void:
@@ -853,8 +852,6 @@ func _end_match(winner_team: int) -> void:
 		reward = save.record_match(player.unit_name, won, player.kill_num, player.dead_num, seconds, score, is_hardcore, coin_mult)
 	else:
 		reward = {"reward": 0, "extra": 0, "total": 0, "rank": "Defeat" if not won else "C", "wins": 0, "new_best": false}
-	if result:
-		result.text = ""
 	var screen := ResultScreen.new()
 	screen.name = "ResultScreen"
 	add_child(screen)
@@ -882,15 +879,10 @@ func _result_score(kill_dead: int, total_seconds: int, is_hardcore: bool) -> flo
 		return ((kill_dead / minutes) / 4.0) * 100.0
 	return ((kill_dead - ((minutes - 10.0) * 4.0)) / 40.0) * 100.0
 
-func _update_hud(_hp: int, _mx: int) -> void:
-	if status == null:
-		return
-	status.text = "%s  HP %d/%d      %s  HP %d/%d" % [
-		player.display_name, player.hp, player.max_hp,
-		enemy.display_name, enemy.hp, enemy.max_hp]
-
 func _hud() -> BattleHUD:
-	return get_node_or_null("BattleHUD") as BattleHUD
+	if _battle_hud != null and is_instance_valid(_battle_hud):
+		return _battle_hud
+	return BattleContext.hud()
 
 func _report_kill(who: BattleCharacter) -> void:
 	var s := who.slayer
@@ -907,7 +899,6 @@ func _on_died(who: BattleCharacter) -> void:
 		return
 	var winner := 3 - who.team
 	_scores[winner] = _scores.get(winner, 0) + 1
-	_update_hud(0, 0)
 	_report_kill(who)
 
 	if training_mode:

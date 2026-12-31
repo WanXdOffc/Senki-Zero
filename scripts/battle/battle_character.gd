@@ -699,11 +699,11 @@ func _is_move_free() -> bool:
 	return state == St.IDLE or state == St.WALK
 
 func cooldown_bypass() -> bool:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	return b != null and bool(b.get("training_no_cd"))
 
 func training_speed_on() -> bool:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	return b != null and bool(b.get("training_speed"))
 
 func apply_training_speed(on: bool) -> void:
@@ -1074,9 +1074,9 @@ func _ai_try_dodge_ougi(delta: float) -> bool:
 			continue
 		if c.state != St.OATTACK and c.state != St.O2ATTACK:
 			continue
-		var dx := absf(c.global_position.x - global_position.x)
-		var dy := absf(c.global_position.y - global_position.y)
-		if dx <= 160.0 and dy <= 52.0:
+		var c_dx := absf(c.global_position.x - global_position.x)
+		var c_dy := absf(c.global_position.y - global_position.y)
+		if c_dx <= 160.0 and c_dy <= 52.0:
 			threat = c
 			break
 	if threat == null:
@@ -1169,7 +1169,7 @@ func _ai_try_y_align(delta: float) -> bool:
 	return true
 
 func _director_directive() -> Dictionary:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b == null or not b.has_method("director_order_for"):
 		return {}
 	return b.director_order_for(self)
@@ -1210,7 +1210,7 @@ func _director_clear_frogs(delta: float) -> bool:
 	return true
 
 func _own_base_x() -> float:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b != null and b.has_method("base_guard_x"):
 		return float(b.base_guard_x(team))
 	return 11.0 * TILE if team == 1 else arena_max_x + 32.0 - 11.0 * TILE
@@ -1280,7 +1280,7 @@ func _retreat_threshold() -> int:
 	return int(AI_RETREAT_THRESHOLD.get(unit_name, 3000))
 
 func _ougi2_game_enabled() -> bool:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b == null:
 		return true
 	var v: Variant = b.get("ougi2_enabled")
@@ -1396,14 +1396,14 @@ func _check_retri() -> bool:
 	return hp < 1500
 
 func _is_hardcore_game() -> bool:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b == null:
 		return false
 	var v: Variant = b.get("hardcore")
 	return false if v == null else bool(v)
 
 func _cheats() -> int:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b == null:
 		return 0
 	var v: Variant = b.get("cheats")
@@ -1911,7 +1911,7 @@ func _revive() -> void:
 	resume_action()
 	_reapply_gear_on_reborn()
 	if respawn_swap:
-		var battle := get_node_or_null("/root/Battle")
+		var battle := BattleContext.battle()
 		if battle != null and battle.has_method("swap_respawn_unit"):
 			battle.swap_respawn_unit(self)
 	if _reborn_skull != null:
@@ -1946,7 +1946,7 @@ func reapply_gear_passives() -> void:
 		_apply_gear_passive(int(g))
 
 func _exp_bound() -> int:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b == null:
 		return 25
 	if team == 1:
@@ -2341,7 +2341,7 @@ func _apply_mind_control(bullet: BattleCharacter) -> void:
 		_play_loop(idle_action)
 	ino._begin_mind_control()
 	if _mc_player_body:
-		var battle := get_node_or_null("/root/Battle")
+		var battle := BattleContext.battle()
 		if battle != null and battle.has_method("set_controlled_hero"):
 			battle.set_controlled_hero(self)
 
@@ -2360,7 +2360,7 @@ func _release_mind_control() -> void:
 		_mc_handed = false
 		is_player = true
 		ai_enabled = false
-		var battle := get_node_or_null("/root/Battle")
+		var battle := BattleContext.battle()
 		if battle != null and battle.has_method("set_controlled_hero"):
 			battle.set_controlled_hero(self)
 	if not is_dead:
@@ -2701,7 +2701,7 @@ func _apply_hit_ckr(attacker: BattleCharacter, real: int) -> void:
 			current_attacker._increase_ckr(attacker_gain)
 
 func _spawn_hit_spark(hit_type: String) -> void:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	if battle == null:
 		return
 	if battle.has_method("spawn_effect"):
@@ -2722,7 +2722,7 @@ func _spawn_damage_text(value: int, critical: int, attacker: BattleCharacter) ->
 	var incoming := is_player and not outgoing
 	if not outgoing and not incoming:
 		return
-	var node := get_node_or_null("/root/Battle")
+	var node := BattleContext.battle()
 	if node != null and node.has_method("spawn_damage_text"):
 		node.spawn_damage_text(global_position + Vector2(0, -body_h), value,
 			critical, incoming)
@@ -2997,7 +2997,7 @@ func _award_kill_coin() -> void:
 		_spawn_coin_display(display)
 
 func _spawn_coin_display(amount: int) -> void:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	if battle != null and battle.has_method("spawn_coin_display"):
 		battle.spawn_coin_display(global_position + Vector2(0, -body_h * 0.5), amount)
 
@@ -3221,7 +3221,7 @@ func _dispatch_event(type: String, value: String) -> float:
 			is_invincible = false
 			return 0.0
 		"setOugis":
-			var battle_ougi := get_node_or_null("/root/Battle")
+			var battle_ougi := BattleContext.battle()
 			if battle_ougi != null and battle_ougi.has_method("play_ougi_cutin"):
 				battle_ougi.play_ougi_cutin(unit_name, team, _sound_audible(), self)
 			return 0.0
@@ -3751,7 +3751,7 @@ func transform_form(play_idle := true) -> void:
 		_play_loop(idle_action)
 
 func _spawn_effect(effect_type: String) -> void:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	if battle != null and battle.has_method("spawn_effect"):
 		battle.spawn_effect(effect_type, self)
 
@@ -3769,7 +3769,7 @@ func _play_sound(path: String, is_voice := false) -> void:
 func _sound_audible() -> bool:
 	if is_player:
 		return true
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	if battle == null:
 		return false
 	var listener: Node2D = battle.get("player")
@@ -3811,7 +3811,7 @@ func _spawn(unit_name_to_spawn: String, kind: String, spawn_role: String = "Mon"
 	return unit
 
 func _battle_root() -> Node:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	return battle if battle != null else get_parent()
 
 func spawn_mon(mon_name: String) -> void:
@@ -3876,7 +3876,7 @@ func _spawn_mon_now(mon_name: String) -> void:
 		unit._glide_reverse = bool(glide.get("reverse", false))
 		unit._glide_free = bool(glide.get("free", false))
 	if bool(spec.get("hidden_from_opponent", false)):
-		var battle := get_node_or_null("/root/Battle")
+		var battle := BattleContext.battle()
 		var human: BattleCharacter = battle.get("player") if battle != null else null
 		if human != null and is_instance_valid(human) and unit.team != human.team:
 			unit._set_visible(false)
@@ -4310,7 +4310,7 @@ func _build_hp_bar() -> void:
 	add_child(_hp_bar)
 
 func _hp_player_team() -> int:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	return int(b._player_team) if b != null else 1
 
 func _hp_bar_friendly_green() -> bool:

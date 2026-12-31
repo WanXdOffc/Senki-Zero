@@ -82,6 +82,7 @@ var _suppress_opening := false
 
 func _ready() -> void:
 	layer = 10
+	BattleContext.register_hud(self)
 	_build()
 	get_viewport().size_changed.connect(_rebuild)
 
@@ -163,10 +164,7 @@ func _build() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 
-	player = get_node_or_null("/root/Battle/Player")
-	var battle := get_node_or_null("/root/Battle")
-	if battle != null and is_instance_valid(battle.player):
-		player = battle.player
+	player = BattleContext.player()
 
 	_build_joystick(vp)
 	_build_status_plate()
@@ -516,7 +514,7 @@ func _is_training_match() -> bool:
 	var cfg := get_node_or_null("/root/GameConfig")
 	if cfg != null:
 		return str(cfg.mode) == "training"
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	return battle != null and bool(battle.get("training_mode"))
 
 func _build_training_tools() -> void:
@@ -618,7 +616,7 @@ func _toggle_training_panel() -> void:
 		_refresh_training_controls()
 
 func _on_training_action(key: String) -> void:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	if battle == null:
 		return
 	var audio := get_node_or_null("/root/AudioManager")
@@ -642,7 +640,7 @@ func _on_training_action(key: String) -> void:
 	_refresh_training_controls()
 
 func _refresh_training_controls() -> void:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	if battle == null:
 		return
 	for key in _training_rows:
@@ -706,7 +704,7 @@ func _spawn_mini_icon(entry: Dictionary) -> void:
 		_update_mini_icon(entry)
 
 func _mini_pos(unit) -> Vector2:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	var map_h := float(battle._map_size.y) if battle != null else 320.0
 	var map_w := float(battle._map_size.x) if battle != null else 3072.0
 	var x_scale := 96.0 / maxf(1.0, map_w / 32.0)
@@ -732,7 +730,7 @@ func _mini_frame(entry: Dictionary) -> String:
 	return "com_icon.png" if unit.team == _mini_player_team() else "enemy_icon.png"
 
 func _mini_player_team() -> int:
-	var battle := get_node_or_null("/root/Battle")
+	var battle := BattleContext.battle()
 	return int(battle._player_team) if battle != null else 1
 
 func mark_tower_destroyed(tower: BattleCharacter) -> void:
@@ -1035,8 +1033,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(player):
-		var battle := get_node_or_null("/root/Battle")
-		player = battle.player if battle != null else get_node_or_null("/root/Battle/Player")
+		player = BattleContext.player()
 		if player == null:
 			return
 	_sync_gear_face()
@@ -1160,13 +1157,13 @@ func _pop_button(node: Control) -> void:
 	tw.tween_property(node, "scale", Vector2.ONE, 0.2)
 
 func _team_score(t: int) -> int:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b != null and b.has_method("team_score"):
 		return b.team_score(t)
 	return 0
 
 func _format_time() -> String:
-	var b := get_node_or_null("/root/Battle")
+	var b := BattleContext.battle()
 	if b != null and b.has_method("elapsed_seconds"):
 		var t := int(b.elapsed_seconds())
 		return "%02d:%02d" % [int(t / 60.0), t % 60]

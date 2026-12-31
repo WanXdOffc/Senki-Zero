@@ -153,7 +153,18 @@ func groups() -> Array:
 func has_group(group: String) -> bool:
 	return _manifest.has(group)
 
+func _preload_enabled() -> bool:
+	var save := get_node_or_null("/root/SaveGame")
+	if save == null:
+		return true
+	return bool(save.get_setting("preload", true))
+
+func is_preload_enabled() -> bool:
+	return _preload_enabled()
+
 func preload_group(group: String, limit := 0) -> int:
+	if not _preload_enabled():
+		return 0
 	if not _manifest.has(group):
 		return 0
 	var count := 0
@@ -163,6 +174,12 @@ func preload_group(group: String, limit := 0) -> int:
 		if _get_stream(_resolve(str(raw))) != null:
 			count += 1
 	return count
+
+func clear_stream_cache() -> void:
+	var keep := {}
+	if _bgm != null and _bgm.playing and _bgm.stream != null and _bgm.stream.resource_path != "":
+		keep[_bgm.stream.resource_path] = _bgm.stream
+	_stream_cache = keep
 
 func preload_groups(group_names: Array) -> int:
 	var count := 0

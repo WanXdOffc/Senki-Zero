@@ -369,6 +369,6 @@ func _play(path: String) -> void:
 		audio.play_sfx(path)
 
 func _sync_hud() -> void:
-	var hud := get_node_or_null("/root/Battle/BattleHUD")
+	var hud := BattleContext.hud()
 	if hud != null and hud.has_method("refresh_gears"):
 		hud.refresh_gears()
