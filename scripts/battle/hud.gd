@@ -1,6 +1,10 @@
 class_name BattleHUD
 extends CanvasLayer
 
+const _TrainingPanel := preload("res://scripts/battle/hud/training_panel.gd")
+const _BattleMinimap := preload("res://scripts/battle/hud/battle_minimap.gd")
+const _KillFeed := preload("res://scripts/battle/hud/kill_feed.gd")
+
 const DESIGN_H := 320.0
 const BTN_SCALE := 0.8
 const UI := "UI"
@@ -15,18 +19,6 @@ const GEAR_BG_SLOTS := [
 	{"id": "gear_a", "x": 0.0, "y": 228.0},
 	{"id": "gear_b", "x": 35.0, "y": 208.0},
 	{"id": "gear_c", "x": 70.0, "y": 228.0},
-]
-
-const TRAIN_COG_PATH := "res://assets/ui/cogwheel.png"
-const TRAIN_GOLD := Color("#ffd76a")
-const TRAIN_CONTROLS := [
-	{"key": "no_cd", "label": "NO CD", "toggle": true, "col": 0, "row": 0, "span": 1},
-	{"key": "speed", "label": "SPEED", "toggle": true, "col": 1, "row": 0, "span": 1},
-	{"key": "full_ckr", "label": "FULL CKR", "toggle": false, "col": 0, "row": 1, "span": 1},
-	{"key": "max_lv", "label": "MAX LV", "toggle": false, "col": 1, "row": 1, "span": 1},
-	{"key": "add_coin", "label": "+3000 COIN", "toggle": false, "col": 0, "row": 2, "span": 1},
-	{"key": "heal_reset", "label": "HEAL / RESET", "toggle": false, "col": 1, "row": 2, "span": 1},
-	{"key": "dummy_attack", "label": "DUMMY", "toggle": true, "col": 0, "row": 3, "span": 2},
 ]
 
 var scale_s := 1.0
@@ -52,8 +44,9 @@ var _clock: Label
 var _pause_label: Label
 var _pause_btn: TextureButton
 
-var _mini_layer: Node2D
-var _mini_units: Array = []
+var _minimap: RefCounted
+var _kill_feed: RefCounted
+var _training_ui: RefCounted
 
 var _buttons := {}
 var _paused := false
@@ -68,17 +61,21 @@ var _face_unit := ""
 var _action_form := ""
 var _ougi_lock := {}
 var _ougi_gauge := {}
-
-var _training_btn: TextureButton
-var _training_panel: Panel
-var _training_rows := {}
-var _training_panel_open := false
-
-var _report_queue: Array = []
-var _report_active := false
-var _spc_shown := {}
-var _spc: Sprite2D = null
 var _suppress_opening := false
+
+# Dirty-check caches for HUD labels
+var _last_hp := -1
+var _last_exp_text := ""
+var _last_coin := -1
+var _last_kill := -1
+var _last_dead := -1
+var _last_kono := -1
+var _last_aka := -1
+var _last_clock := ""
+
+func _init() -> void:
+	_minimap = _BattleMinimap.new()
+	_kill_feed = _KillFeed.new()
 
 func _ready() -> void:
 	layer = 10
@@ -89,8 +86,6 @@ func _ready() -> void:
 func _rebuild() -> void:
 	if _root != null:
 		_root.queue_free()
-	_report_active = false
-	_spc = null
 	if _layout_editor != null and is_instance_valid(_layout_editor):
 		_layout_editor.queue_free()
 	_layout_editor = null
@@ -99,15 +94,20 @@ func _rebuild() -> void:
 	_movable.clear()
 	_ougi_lock.clear()
 	_ougi_gauge.clear()
-	_training_btn = null
-	_training_panel = null
-	_training_rows.clear()
-	_mini_layer = null
-	for entry in _mini_units:
-		entry["sprite"] = null
+	if _training_ui != null:
+		_training_ui.clear_ui()
+	_minimap.clear_ui()
 	_build()
-	if not _report_queue.is_empty():
-		_show_next_report()
+
+func _reset_label_caches() -> void:
+	_last_hp = -1
+	_last_exp_text = ""
+	_last_coin = -1
+	_last_kill = -1
+	_last_dead = -1
+	_last_kono = -1
+	_last_aka = -1
+	_last_clock = ""
 
 func _px(cx: float, cy: float) -> Vector2:
 	return Vector2(cx * scale_s, (DESIGN_H - cy) * scale_s)
@@ -157,6 +157,7 @@ func _build() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	scale_s = vp.y / DESIGN_H
 	design_w = vp.x / scale_s
+	_reset_label_caches()
 
 	_root = Control.new()
 	_root.name = "Root"
@@ -173,6 +174,7 @@ func _build() -> void:
 	_build_minimap()
 	_build_training_tools()
 	_build_pause()
+	_kill_feed.attach(_root, scale_s)
 	_schedule_opening()
 
 func _schedule_opening() -> void:
@@ -501,14 +503,7 @@ func _build_minimap() -> void:
 	_pause_btn.z_index = 100
 	_root.add_child(_pause_btn)
 	_pause_btn.pressed.connect(_on_pause_pressed)
-
-	_mini_layer = Node2D.new()
-	_mini_layer.name = "MiniIcons"
-	_mini_layer.position = _px(design_w - 112.0, 320.0 - 38.0)
-	_mini_layer.z_index = 500
-	_root.add_child(_mini_layer)
-	for entry in _mini_units:
-		_spawn_mini_icon(entry)
+	_minimap.attach(_root, design_w, scale_s)
 
 func _is_training_match() -> bool:
 	var cfg := get_node_or_null("/root/GameConfig")
@@ -520,260 +515,18 @@ func _is_training_match() -> bool:
 func _build_training_tools() -> void:
 	if not _is_training_match():
 		return
-
-	var cog_tex: Texture2D = null
-	if ResourceLoader.exists(TRAIN_COG_PATH):
-		cog_tex = load(TRAIN_COG_PATH)
-	var cog_size := Vector2(36, 36)
-	_training_btn = TextureButton.new()
-	_training_btn.name = "TrainingTools"
-	_training_btn.texture_normal = cog_tex
-	_training_btn.ignore_texture_size = true
-	_training_btn.stretch_mode = TextureButton.STRETCH_SCALE
-	_training_btn.size = cog_size * scale_s
-	_training_btn.position = _tl(design_w - 121.0 - cog_size.x - 6.0, 272.0,
-		cog_size.x, cog_size.y)
-	_training_btn.z_index = 102
-	_training_btn.pressed.connect(_toggle_training_panel)
-	_root.add_child(_training_btn)
-
-	var pw := 196.0
-	var ph := 128.0
-	_training_panel = Panel.new()
-	_training_panel.name = "TrainingPanel"
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.06, 0.09, 0.90)
-	sb.border_color = TRAIN_GOLD
-	sb.set_border_width_all(maxi(1, int(2 * scale_s)))
-	sb.set_corner_radius_all(maxi(2, int(3 * scale_s)))
-	_training_panel.add_theme_stylebox_override("panel", sb)
-	_training_panel.size = Vector2(pw, ph) * scale_s
-	_training_panel.position = _tl(design_w - pw - 6.0, 122.0, pw, ph)
-	_training_panel.z_index = 103
-	_training_panel.visible = _training_panel_open
-	_root.add_child(_training_panel)
-
-	var title := Label.new()
-	title.text = "TRAINING"
-	title.add_theme_font_size_override("font_size", maxi(9, int(11 * scale_s)))
-	title.add_theme_color_override("font_color", TRAIN_GOLD)
-	title.add_theme_color_override("font_outline_color", Color.BLACK)
-	title.add_theme_constant_override("outline_size", maxi(1, int(2 * scale_s)))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(0.0, 3.0 * scale_s)
-	title.size = Vector2(pw, 15.0) * scale_s
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_training_panel.add_child(title)
-
-	var pad := 6.0
-	var gap := 6.0
-	var row_h := 22.0
-	var row_gap := 4.0
-	var top_y := 22.0
-	var half_w := (pw - pad * 2.0 - gap) * 0.5
-	var full_w := pw - pad * 2.0
-
-	for spec in TRAIN_CONTROLS:
-		var key := str(spec["key"])
-		var label := str(spec["label"])
-		var col := int(spec["col"])
-		var row := int(spec["row"])
-		var span := int(spec["span"])
-		var bw := full_w if span >= 2 else half_w
-		var bx := pad + float(col) * (half_w + gap)
-		var by := top_y + float(row) * (row_h + row_gap)
-
-		var btn := Button.new()
-		btn.name = "Train_" + key
-		btn.text = label
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.size = Vector2(bw, row_h) * scale_s
-		btn.position = Vector2(bx, by) * scale_s
-		btn.add_theme_font_size_override("font_size", maxi(8, int(9 * scale_s)))
-		btn.add_theme_color_override("font_color", Color.WHITE)
-		btn.add_theme_color_override("font_outline_color", Color.BLACK)
-		btn.add_theme_constant_override("outline_size", maxi(1, int(1.5 * scale_s)))
-		for state in ["normal", "hover", "pressed", "focus"]:
-			var st := StyleBoxFlat.new()
-			var base_bg := Color(0.12, 0.14, 0.18, 0.95)
-			st.bg_color = base_bg.lightened(0.1) if state != "normal" else base_bg
-			st.border_color = TRAIN_GOLD
-			st.set_border_width_all(maxi(1, int(1.5 * scale_s)))
-			st.set_corner_radius_all(maxi(1, int(2 * scale_s)))
-			btn.add_theme_stylebox_override(state, st)
-		btn.pressed.connect(_on_training_action.bind(key))
-		_training_panel.add_child(btn)
-		_training_rows[key] = {"button": btn, "label": label, "toggle": bool(spec["toggle"])}
-
-	_refresh_training_controls()
-
-func _toggle_training_panel() -> void:
-	if _training_panel == null or not is_instance_valid(_training_panel):
-		return
-	_training_panel_open = not _training_panel.visible
-	_training_panel.visible = _training_panel_open
-	if _training_panel.visible:
-		_refresh_training_controls()
-
-func _on_training_action(key: String) -> void:
-	var battle := BattleContext.battle()
-	if battle == null:
-		return
-	var audio := get_node_or_null("/root/AudioManager")
-	if audio != null:
-		audio.play_sfx("res://assets/audio/Menu/chang_btn.ogg")
-	match key:
-		"no_cd":
-			battle.set_training_no_cd(not bool(battle.training_no_cd))
-		"speed":
-			battle.set_training_speed(not bool(battle.training_speed))
-		"full_ckr":
-			battle.training_full_ckr()
-		"max_lv":
-			battle.training_max_level()
-		"add_coin":
-			battle.training_add_coin(3000)
-		"dummy_attack":
-			battle.set_training_dummy_attack(not bool(battle.training_dummy_attack))
-		"heal_reset":
-			battle.training_heal_reset()
-	_refresh_training_controls()
-
-func _refresh_training_controls() -> void:
-	var battle := BattleContext.battle()
-	if battle == null:
-		return
-	for key in _training_rows:
-		var row: Dictionary = _training_rows[key]
-		var btn: Button = row.get("button")
-		if btn == null or not is_instance_valid(btn):
-			continue
-		if not bool(row.get("toggle", false)):
-			continue
-		var on := false
-		var text := ""
-		match key:
-			"no_cd":
-				on = bool(battle.training_no_cd)
-				text = "NO CD: %s" % ("ON" if on else "OFF")
-			"speed":
-				on = bool(battle.training_speed)
-				text = "SPEED: %s" % ("ON" if on else "OFF")
-			"dummy_attack":
-				on = bool(battle.training_dummy_attack)
-				text = "DUMMY: %s" % ("ATTACK" if on else "IDLE")
-		btn.text = text
-		var active_color := Color("#ff8d8d") if key == "dummy_attack" else Color("#8dff8d")
-		btn.add_theme_color_override("font_color", active_color if on else Color.WHITE)
-		var bg_on := Color(0.32, 0.10, 0.10, 0.95) if key == "dummy_attack" else Color(0.10, 0.24, 0.10, 0.95)
-		var bg_off := Color(0.12, 0.14, 0.18, 0.95)
-		for state in ["normal", "hover", "pressed", "focus"]:
-			var sb := btn.get_theme_stylebox(state) as StyleBoxFlat
-			if sb != null:
-				var c := bg_on if on else bg_off
-				sb.bg_color = c.lightened(0.1) if state != "normal" else c
+	if _training_ui == null:
+		_training_ui = _TrainingPanel.new()
+	_training_ui.build(_root, design_w, scale_s)
 
 func track_minimap(unit: BattleCharacter, kind: String) -> void:
-	if unit == null or not is_instance_valid(unit):
-		return
-	for entry in _mini_units:
-		if entry["unit"] == unit:
-			return
-	var entry := {"unit": unit, "kind": kind, "sprite": null, "frame": "", "pos": Vector2.ZERO}
-	_mini_units.append(entry)
-	if _mini_layer != null and is_instance_valid(_mini_layer):
-		_spawn_mini_icon(entry)
-
-func _spawn_mini_icon(entry: Dictionary) -> void:
-	var sp := Sprite2D.new()
-	var frame := _mini_frame(entry)
-	sp.texture = UiAtlas.texture(MAP, frame)
-	sp.scale = Vector2(scale_s, scale_s)
-	sp.z_index = 500
-	if str(entry["kind"]) == "tower":
-		sp.centered = true
-	else:
-		sp.centered = false
-		sp.offset = Vector2(-sp.texture.get_width() * 0.5, -float(sp.texture.get_height()))
-	_mini_layer.add_child(sp)
-	entry["sprite"] = sp
-	entry["frame"] = frame
-	if entry.get("unit") == null:
-		sp.position = entry.get("pos", Vector2.ZERO)
-	else:
-		_update_mini_icon(entry)
-
-func _mini_pos(unit) -> Vector2:
-	var battle := BattleContext.battle()
-	var map_h := float(battle._map_size.y) if battle != null else 320.0
-	var map_w := float(battle._map_size.x) if battle != null else 3072.0
-	var x_scale := 96.0 / maxf(1.0, map_w / 32.0)
-	var pos: Vector2 = unit.global_position
-	var source_y := map_h - pos.y
-	var tile_x := floorf(pos.x / 32.0)
-	var tile_y := floorf(source_y / 32.0)
-	return Vector2(tile_x * x_scale, -tile_y * 5.0) * scale_s
-
-func _mini_frame(entry: Dictionary) -> String:
-	var unit = entry.get("unit")
-	var kind := str(entry["kind"])
-	if kind == "tower":
-		if unit == null or unit.is_dead:
-			return "tower_icon3.png"
-		return "tower_icon1.png" if unit.team == _mini_player_team() else "tower_icon2.png"
-	if kind == "guardian":
-		return "guardian_icon.png"
-	if unit == null:
-		return "enemy_icon.png"
-	if unit.is_player:
-		return "player_icon.png"
-	return "com_icon.png" if unit.team == _mini_player_team() else "enemy_icon.png"
-
-func _mini_player_team() -> int:
-	var battle := BattleContext.battle()
-	return int(battle._player_team) if battle != null else 1
+	_minimap.track(unit, kind)
 
 func mark_tower_destroyed(tower: BattleCharacter) -> void:
-	for entry in _mini_units:
-		if entry.get("unit") == tower:
-			entry["unit"] = null
-			entry["frame"] = "tower_icon3.png"
-			var sp = entry.get("sprite")
-			if sp != null and is_instance_valid(sp):
-				sp.texture = UiAtlas.texture(MAP, "tower_icon3.png")
-				sp.visible = true
-			return
+	_minimap.mark_tower_destroyed(tower)
 
-func _update_minimap() -> void:
-	for i in range(_mini_units.size() - 1, -1, -1):
-		var entry: Dictionary = _mini_units[i]
-		var unit = entry.get("unit")
-		if unit == null:
-			continue
-		if not is_instance_valid(unit):
-			var dead_sprite = entry.get("sprite")
-			if dead_sprite != null and is_instance_valid(dead_sprite):
-				dead_sprite.queue_free()
-			_mini_units.remove_at(i)
-			continue
-		_update_mini_icon(entry)
-
-func _update_mini_icon(entry: Dictionary) -> void:
-	var sp = entry.get("sprite")
-	var unit = entry.get("unit")
-	if sp == null or not is_instance_valid(sp) or unit == null:
-		return
-	var frame := _mini_frame(entry)
-	if frame != entry["frame"]:
-		entry["frame"] = frame
-		sp.texture = UiAtlas.texture(MAP, frame)
-	if str(entry["kind"]) == "tower":
-		sp.visible = true
-	else:
-		sp.visible = not unit.is_dead and unit.is_shown
-	if sp.visible:
-		sp.position = _mini_pos(unit)
-		entry["pos"] = sp.position
+func report_kill(slayer_name: String, dead_name: String, kill_num: int, is_tower: bool) -> void:
+	_kill_feed.report(slayer_name, dead_name, kill_num, is_tower)
 
 func _build_pause() -> void:
 	var vp := get_viewport().get_visible_rect().size
@@ -965,6 +718,7 @@ func _update_gear_buttons() -> void:
 		var gear_type := -1
 		if gear_on and i < gears_owned.size():
 			gear_type = int(gears_owned[i])
+		var prev_gear: int = int(e.get("gear", -2))
 		e["gear"] = gear_type
 		i += 1
 		node.visible = gear_on
@@ -976,7 +730,8 @@ func _update_gear_buttons() -> void:
 		icon.visible = has_gear
 		cd.visible = has_gear
 		if has_gear:
-			icon.texture = UiAtlas.texture("Gears", "gear_%02d.png" % gear_type)
+			if gear_type != prev_gear:
+				icon.texture = UiAtlas.texture("Gears", "gear_%02d.png" % gear_type)
 			cd.value = clampf(float(player._gear_cd.get(gear_type, 0.0)) / 15.0, 0.0, 1.0) * 100.0
 		else:
 			cd.value = 0.0
@@ -1031,7 +786,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(player):
 		player = BattleContext.player()
 		if player == null:
@@ -1052,43 +807,67 @@ func _process(_delta: float) -> void:
 	_sync_ougi("ougi2", player.ckr2, true, ougi2_auto, no_cd, kankuro_ougi2_lock)
 	_sync_button("item", player._item_cd, 3.0, player._can_item)
 	_update_gear_buttons()
+	_sync_ougi_locks(no_cd, kankuro_ougi1_lock, kankuro_ougi2_lock, ougi2_auto)
+	_sync_status_labels()
+	_minimap.tick(delta)
+
+func _sync_ougi_locks(no_cd: bool, k1_lock: bool, k2_lock: bool, ougi2_auto: bool) -> void:
 	var lock1: Label = _ougi_lock.get("ougi1")
 	if lock1 != null:
-		if kankuro_ougi1_lock:
-			lock1.text = "LOCK"
-			lock1.visible = not no_cd
-		else:
-			lock1.text = "LV2"
-			lock1.visible = not no_cd and not player.ougi1_unlocked
+		var t1 := "LOCK" if k1_lock else "LV2"
+		var v1 := (not no_cd) if k1_lock else (not no_cd and not player.ougi1_unlocked)
+		if lock1.text != t1:
+			lock1.text = t1
+		if lock1.visible != v1:
+			lock1.visible = v1
 	var lock2: Label = _ougi_lock.get("ougi2")
 	if lock2 != null:
-		if kankuro_ougi2_lock:
-			lock2.text = "LOCK"
-			lock2.visible = not no_cd
+		var t2 := "LV4"
+		var v2 := not no_cd and not player.ougi2_unlocked
+		if k2_lock:
+			t2 = "LOCK"
+			v2 = not no_cd
 		elif ougi2_auto:
 			if player.ougi2_unlocked:
-				lock2.text = "AUTO"
-				lock2.visible = true
+				t2 = "AUTO"
+				v2 = true
 			else:
-				lock2.text = "LV4"
-				lock2.visible = not no_cd
-		else:
-			lock2.text = "LV4"
-			lock2.visible = not no_cd and not player.ougi2_unlocked
+				t2 = "LV4"
+				v2 = not no_cd
+		if lock2.text != t2:
+			lock2.text = t2
+		if lock2.visible != v2:
+			lock2.visible = v2
 
-	_hp_label.text = str(player.hp)
-	if player.level >= BattleCharacter.MAX_LEVEL:
-		_exp_label.text = "MAX"
-	else:
-		var exp_pct: float = fmod(float(player.experience), 500.0) / 500.0 * 100.0
-		_exp_label.text = "%d%%" % int(exp_pct)
-	_coin_label.text = str(player.coin)
-	_kill_label.text = str(player.kill_num)
-	_dead_label.text = str(player.dead_num)
-	_kono_label.text = str(_team_score(player.team))
-	_aka_label.text = str(_team_score(3 - player.team))
-	_clock.text = _format_time()
-	_update_minimap()
+func _sync_status_labels() -> void:
+	if player.hp != _last_hp:
+		_last_hp = player.hp
+		_hp_label.text = str(_last_hp)
+	var exp_text := "MAX" if player.level >= BattleCharacter.MAX_LEVEL else "%d%%" % int(fmod(float(player.experience), 500.0) / 500.0 * 100.0)
+	if exp_text != _last_exp_text:
+		_last_exp_text = exp_text
+		_exp_label.text = exp_text
+	if player.coin != _last_coin:
+		_last_coin = player.coin
+		_coin_label.text = str(_last_coin)
+	if player.kill_num != _last_kill:
+		_last_kill = player.kill_num
+		_kill_label.text = str(_last_kill)
+	if player.dead_num != _last_dead:
+		_last_dead = player.dead_num
+		_dead_label.text = str(_last_dead)
+	var kono := _team_score(player.team)
+	if kono != _last_kono:
+		_last_kono = kono
+		_kono_label.text = str(kono)
+	var aka := _team_score(3 - player.team)
+	if aka != _last_aka:
+		_last_aka = aka
+		_aka_label.text = str(aka)
+	var clock_text := _format_time()
+	if clock_text != _last_clock:
+		_last_clock = clock_text
+		_clock.text = clock_text
 
 func _sync_button(id: String, remaining: float, maxv: float, _ready_flag: bool) -> void:
 	var e: Dictionary = _buttons.get(id, {})
@@ -1105,7 +884,9 @@ func _set_cd_label(e: Dictionary, remaining_seconds: float) -> void:
 	var lbl: Label = e.get("label")
 	if lbl == null:
 		return
-	lbl.text = "" if remaining_seconds <= 0.05 else str(maxi(1, ceili(remaining_seconds)))
+	var next_txt := "" if remaining_seconds <= 0.05 else str(maxi(1, ceili(remaining_seconds)))
+	if lbl.text != next_txt:
+		lbl.text = next_txt
 
 func _sync_ougi(id: String, chakra: int, is_ougi2: bool, auto: bool, no_cd: bool, locked: bool) -> void:
 	var e: Dictionary = _buttons.get(id, {})
@@ -1168,146 +949,3 @@ func _format_time() -> String:
 		var t := int(b.elapsed_seconds())
 		return "%02d:%02d" % [int(t / 60.0), t % 60]
 	return "00:00"
-
-func report_kill(slayer_name: String, dead_name: String, kill_num: int, is_tower: bool) -> void:
-	if slayer_name == "":
-		return
-	_report_queue.append({"slayer": slayer_name, "dead": dead_name, "kills": kill_num, "tower": is_tower})
-	if not _report_active:
-		_show_next_report()
-
-func _show_next_report() -> void:
-	if _report_queue.is_empty():
-		_report_active = false
-		_spc_shown.clear()
-		return
-	_report_active = true
-	var data: Dictionary = _report_queue.pop_front()
-	var box := Node2D.new()
-	_root.add_child(box)
-
-	var frames: Array = [
-		"%s_rp.png" % data.slayer,
-		"%s_rpf.png" % data.slayer,
-		"destroy.png" if data.tower else "slain.png",
-		"%s_rpf.png" % data.dead,
-	]
-	if not data.tower:
-		frames.append("%s_rp.png" % data.dead)
-
-	var x := 0.0
-	for frame in frames:
-		var tex := UiAtlas.texture("Report", frame)
-		if tex == null:
-			continue
-		var sp := Sprite2D.new()
-		sp.texture = tex
-		sp.centered = false
-		sp.scale = Vector2(scale_s, scale_s)
-		sp.position = Vector2(x, -tex.get_height() * scale_s * 0.5)
-		box.add_child(sp)
-		x += tex.get_width() * scale_s
-
-	var vp := get_viewport().get_visible_rect().size
-	box.position = Vector2((vp.x - x) * 0.5, _tl(0, 240, 0, 0).y)
-	box.z_index = 500
-	box.scale = Vector2(0.01, 0.01)
-	var tw := box.create_tween()
-	tw.tween_property(box, "scale", Vector2.ONE, 0.2)
-	tw.tween_interval(2.0)
-	tw.tween_property(box, "scale", Vector2(0.01, 0.01), 0.2)
-	tw.tween_callback(box.queue_free)
-	tw.tween_callback(_show_next_report)
-	_maybe_spc(data)
-
-func _maybe_spc(data: Dictionary) -> void:
-	if data.tower:
-		return
-	var n := int(_spc_shown.get(data.slayer, 0))
-	_spc_shown[data.slayer] = n + 1
-	if n == 0:
-		return
-	var kill_num := int(data.kills)
-	var frame := ""
-	var sound := ""
-	if n == 1:
-		if kill_num < 10:
-			frame = "DoubleKill_rpf.png"
-			sound = "kill2_1.ogg"
-		elif kill_num < 20:
-			frame = "KillingSpree_rpf.png"
-			sound = "kill2_2.ogg"
-		elif kill_num < 30:
-			frame = "Unstoppable_rpf.png"
-			sound = "kill2_3.ogg"
-		else:
-			frame = "Godlike_rpf.png"
-			sound = "kill2_4.ogg"
-	elif n == 2:
-		if kill_num < 10:
-			frame = "TripeKill_rpf.png"
-			sound = "kill3_1.ogg"
-		elif kill_num < 20:
-			frame = "Domination_rpf.png"
-			sound = "kill3_2.ogg"
-		elif kill_num < 30:
-			frame = "Rampage_rpf.png"
-			sound = "kill3_3.ogg"
-		else:
-			frame = "Holyshit_rpf.png"
-			sound = "kill3_4.ogg"
-	else:
-		frame = "MonsterKill_rpf.png"
-		sound = "kill4.ogg"
-
-	if _spc != null and is_instance_valid(_spc):
-		_spc.queue_free()
-		_spc = null
-	var tex := UiAtlas.texture("Report", frame)
-	if tex == null:
-		return
-	_spc = Sprite2D.new()
-	_spc.texture = tex
-	var vp := get_viewport().get_visible_rect().size
-	var base := Vector2(vp.x * 0.5, _tl(0, 205, 0, 0).y)
-	_spc.position = base
-	_spc.z_index = 500
-	_root.add_child(_spc)
-	if n >= 2:
-		_spc.scale = Vector2(scale_s * 2.0, scale_s * 2.0)
-		var tw2 := _spc.create_tween()
-		tw2.tween_property(_spc, "scale", Vector2(scale_s, scale_s), 0.8)
-		tw2.tween_interval(1.6)
-		tw2.tween_callback(_clear_spc.bind(_spc))
-		var shake := _spc.create_tween()
-		shake.set_loops()
-		shake.tween_property(_spc, "position:x", base.x + 4.0 * scale_s, 0.1)
-		shake.tween_property(_spc, "position:x", base.x - 4.0 * scale_s, 0.1)
-	else:
-		_spc.scale = Vector2(scale_s, scale_s)
-		_spc.modulate.a = 0.0
-		var tw := _spc.create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(_spc, "modulate:a", 1.0, 0.8)
-		tw.tween_property(_spc, "position:y", base.y - 10.0 * scale_s, 0.8)
-		tw.chain().tween_interval(1.6)
-		tw.chain().tween_callback(_clear_spc.bind(_spc))
-	_play_announce(sound)
-
-func _clear_spc(node: Sprite2D = null) -> void:
-	if node == null:
-		node = _spc
-	if node != null and is_instance_valid(node):
-		node.queue_free()
-	if _spc == node:
-		_spc = null
-
-func _play_announce(file: String) -> void:
-	if file == "":
-		return
-	var save := get_node_or_null("/root/SaveGame")
-	if save != null and not bool(save.get_setting("voice", true)):
-		return
-	var audio := get_node_or_null("/root/AudioManager")
-	if audio != null:
-		audio.play_sfx("res://assets/audio/Menu/%s" % file)

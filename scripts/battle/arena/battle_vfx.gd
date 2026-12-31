@@ -1,0 +1,179 @@
+class_name BattleVfx
+extends RefCounted
+
+var b: Node2D
+var _ougi_layer: CanvasLayer = null
+var _ougi_blend: Polygon2D = null
+var _ougi_caster: Node2D = null
+var _ougi_caster_z: int = 0
+var _ougi_caster_zrel: bool = true
+var _ougi_hidden_fx: Array[Node] = []
+
+func _init(battle: Node2D) -> void:
+	b = battle
+
+func spawn_damage_text(pos: Vector2, value: int, critical: int, incoming: bool = false) -> void:
+	var label := Label.new()
+	label.text = ("-%d" % value) if incoming else str(value)
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color",
+		Color(1.0, 0.42, 0.36) if incoming else _crit_color(critical))
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 3)
+	label.position = pos + Vector2(-8.0, -18.0)
+	label.z_index = 200
+	b.add_child(label)
+	var tw: Tween = label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "position:y", label.position.y - 22.0, 0.5)
+	tw.tween_property(label, "modulate:a", 0.0, 0.5)
+	tw.chain().tween_callback(label.queue_free)
+
+func spawn_heal_text(pos: Vector2, amount: int) -> void:
+	if amount <= 0:
+		return
+	var label := Label.new()
+	label.text = "+%d" % amount
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", Color(0.35, 1.0, 0.45))
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 3)
+	label.position = pos + Vector2(-10.0, -18.0)
+	label.z_index = 200
+	b.add_child(label)
+	var tw: Tween = label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "position:y", label.position.y - 18.0, 0.55)
+	tw.tween_property(label, "modulate:a", 0.0, 0.55)
+	tw.chain().tween_callback(label.queue_free)
+
+func spawn_coin_display(pos: Vector2, amount: int) -> void:
+	var holder := Node2D.new()
+	holder.position = pos
+	holder.z_index = 200
+	b.add_child(holder)
+	var coin := Sprite2D.new()
+	coin.texture = UiAtlas.texture("Effects/DamageEffect", "coin")
+	if coin.texture != null:
+		coin.position = Vector2(14.0, 0.0)
+		holder.add_child(coin)
+	var label := Label.new()
+	label.text = "+%d" % amount
+	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 3)
+	label.size = Vector2(40.0, 12.0)
+	label.position = Vector2(-20.0, -6.0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	holder.add_child(label)
+	var tw: Tween = holder.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(holder, "position:y", holder.position.y - 12.0, 0.5)
+	tw.tween_property(holder, "modulate:a", 0.0, 0.8)
+	tw.chain().tween_callback(holder.queue_free)
+
+func spawn_effect(effect_type: String, source: Node2D) -> void:
+	var spec: Dictionary = EffectDefs.resolve(effect_type)
+	if spec.is_empty():
+		return
+	var fx := Effect.new()
+	fx.name = "Fx_" + effect_type
+	b.add_child(fx)
+	if _ougi_layer != null:
+		fx.visible = false
+		_ougi_hidden_fx.append(fx)
+	var off := Vector2(float(spec.get("offset_x", 0.0)), float(spec.get("offset_y", 0.0)))
+	var valid_src: bool = is_instance_valid(source)
+	if valid_src and bool(spec.get("on_body", false)):
+		off.y -= float(source.body_h) * float(spec.get("body_y", 0.5))
+	fx.global_position = (source.global_position if valid_src else Vector2.ZERO) + off
+	fx.apply(spec)
+
+func play_ougi_cutin(unit_name: String, unit_team: int, play_voice: bool = true,
+		caster: Node2D = null) -> void:
+	if not bool(b.cutin_enabled):
+		OugiCutIn.play_voice_static(unit_name, play_voice, b)
+		return
+	if _ougi_layer != null or bool(b._finished):
+		return
+	if UiAtlas.texture("Ougis2", "%s_CutIn.png" % unit_name) == null:
+		return
+	ScreenFx.flash(Color.WHITE, 0.25, 0.5)
+	b.call("focus_camera_on_caster", caster)
+	_build_ougi_blend(caster)
+	_ougi_layer = CanvasLayer.new()
+	_ougi_layer.name = "OugiLayer"
+	_ougi_layer.layer = 9
+	_ougi_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	b.add_child(_ougi_layer)
+	var cut := OugiCutIn.new()
+	cut.name = "OugiCutIn"
+	_ougi_layer.add_child(cut)
+	cut.setup(unit_name, unit_team, int(b._player_team), play_voice)
+	cut.finished.connect(_on_ougi_finished)
+	_set_world_fx_visible(false)
+	b.get_tree().paused = true
+
+func _crit_color(critical: int) -> Color:
+	if critical <= 20:
+		return Color.WHITE
+	elif critical <= 40:
+		return Color(1.0, 0.9, 0.2)
+	return Color(1.0, 0.3, 0.2)
+
+func _set_world_fx_visible(show_fx: bool) -> void:
+	if show_fx:
+		for n in _ougi_hidden_fx:
+			if is_instance_valid(n):
+				n.visible = true
+		_ougi_hidden_fx.clear()
+		return
+	_ougi_hidden_fx.clear()
+	for n in b.get_tree().get_nodes_in_group("vfx"):
+		if is_instance_valid(n) and n.visible:
+			n.visible = false
+			_ougi_hidden_fx.append(n)
+
+func _build_ougi_blend(caster: Node2D) -> void:
+	_ougi_caster = caster if is_instance_valid(caster) else null
+	var center := Vector2.ZERO
+	var cam_ref: Variant = b.get("_camera")
+	if _ougi_caster != null:
+		center = _ougi_caster.global_position
+	elif is_instance_valid(cam_ref):
+		center = (cam_ref as Camera2D).get_screen_center_position()
+	var half := Vector2(4000.0, 4000.0)
+	var poly := Polygon2D.new()
+	poly.name = "OugiBlend"
+	poly.polygon = PackedVector2Array([
+		center + Vector2(-half.x, -half.y),
+		center + Vector2(half.x, -half.y),
+		center + Vector2(half.x, half.y),
+		center + Vector2(-half.x, half.y)])
+	poly.color = Color(0.0, 0.0, 0.0, 200.0 / 255.0)
+	poly.z_as_relative = false
+	poly.z_index = 1000
+	b.add_child(poly)
+	_ougi_blend = poly
+	if _ougi_caster != null:
+		_ougi_caster_z = _ougi_caster.z_index
+		_ougi_caster_zrel = _ougi_caster.z_as_relative
+		_ougi_caster.z_as_relative = false
+		_ougi_caster.z_index = 2000
+
+func _on_ougi_finished() -> void:
+	b.get_tree().paused = false
+	_set_world_fx_visible(true)
+	b.call("_restore_camera_focus")
+	if _ougi_blend != null and is_instance_valid(_ougi_blend):
+		_ougi_blend.queue_free()
+	_ougi_blend = null
+	if _ougi_caster != null and is_instance_valid(_ougi_caster):
+		_ougi_caster.z_index = _ougi_caster_z
+		_ougi_caster.z_as_relative = _ougi_caster_zrel
+	_ougi_caster = null
+	if _ougi_layer != null and is_instance_valid(_ougi_layer):
+		_ougi_layer.queue_free()
+	_ougi_layer = null

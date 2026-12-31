@@ -10,19 +10,25 @@ Checks (read-only, no editor needed):
      which is exactly what BattleCharacter._drive_timeline now plays.
 
 Usage:
-    python tools/audit_animation_timing.py [heroes|all]
+    python tools/audit_animation_timing.py [heroes|all] [--godot DIR] [--src-dir DIR] [-v]
 """
+import argparse
 import json
 import os
 import re
 import glob
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_GODOT = Path(__file__).resolve().parents[1]
+ROOT = str(DEFAULT_GODOT)
 JSON_DIR = os.path.join(ROOT, "assets", "data", "units", "Unit")
 TRES_DIR = os.path.join(ROOT, "assets", "sprites", "Unit")
-SRC_DIR = r"C:\Users\LRX\Documents\NarutoSenki-V2-master\projects\NarutoSenki\Resources\Unit"
+SRC_DIR = os.environ.get("NARUTO_SENKI_COCOS_UNIT") or (
+    os.path.join(os.environ["NARUTO_SENKI_COCOS"], "Unit")
+    if os.environ.get("NARUTO_SENKI_COCOS") else ""
+)
 
 HERO_LIST = [
     "Asuma", "Chiyo", "Choji", "Deidara", "Gaara", "Hidan", "Hinata",
@@ -98,20 +104,37 @@ def modelled(seq, speed):
 
 
 def main():
-    scope = sys.argv[1] if len(sys.argv) > 1 else "heroes"
-    src_xml = {os.path.splitext(os.path.basename(x))[0]: x
-               for x in glob.glob(os.path.join(SRC_DIR, "**", "*.xml"), recursive=True)}
+    parser = argparse.ArgumentParser(description="Audit hero/summon action-animation timing.")
+    parser.add_argument("scope", nargs="?", default="heroes", choices=["heroes", "all"],
+                        help="Audit scope: 'heroes' (default) or 'all'.")
+    parser.add_argument("--godot", default=os.environ.get("NARUTO_SENKI_GODOT", str(DEFAULT_GODOT)),
+                        help="Path to the Godot project root (default: repo root).")
+    parser.add_argument("--src-dir", default=SRC_DIR,
+                        help="Optional path to Cocos2d-x Resources/Unit XML directory (or set NARUTO_SENKI_COCOS).")
+    parser.add_argument("-v", "--verbose", action="store_true",
+                        help="Print the 20 longest modelled actions.")
+    args = parser.parse_args()
+
+    scope = args.scope
+    json_dir = os.path.join(args.godot, "assets", "data", "units", "Unit")
+    tres_dir = os.path.join(args.godot, "assets", "sprites", "Unit")
+    src_xml = {}
+    if args.src_dir and os.path.isdir(args.src_dir):
+        src_xml = {os.path.splitext(os.path.basename(x))[0]: x
+                   for x in glob.glob(os.path.join(args.src_dir, "**", "*.xml"), recursive=True)}
+    else:
+        print("note: --src-dir not set or not found; skipping XML comparison.")
 
     issues = []
     checked = 0
     table = []
-    for jpath in glob.glob(os.path.join(JSON_DIR, "**", "*.json"), recursive=True):
+    for jpath in glob.glob(os.path.join(json_dir, "**", "*.json"), recursive=True):
         name = os.path.splitext(os.path.basename(jpath))[0]
         if scope == "heroes" and name not in HEROES:
             continue
         checked += 1
         tres = None
-        for cand in glob.glob(os.path.join(TRES_DIR, "**", name + ".tres"), recursive=True):
+        for cand in glob.glob(os.path.join(tres_dir, "**", name + ".tres"), recursive=True):
             tres = cand
             break
         anims = parse_tres(tres) if tres else {}
@@ -136,27 +159,28 @@ def main():
             frames_n, delays, dur = modelled(seq, tr["speed"])
             table.append((name, aname, frames_n, tr["speed"], delays, dur))
 
-        if name not in src_xml:
-            issues.append((name, "no source XML"))
-        elif name not in REKEY:
-            def seqs(x):
-                return {k: v[0] for k, v in x.items()}
-            xa = seqs(parse_xml(src_xml[name]))
-            for aname, xseq in xa.items():
-                if aname not in acts:
-                    issues.append((name, "%s: in XML, missing in JSON" % aname))
-                elif xseq != acts[aname]:
-                    issues.append((name, "%s: XML/JSON sequence differ" % aname))
-            for aname in acts:
-                if aname not in xa and any(k == "f" for k, _ in acts[aname]):
-                    issues.append((name, "%s: in JSON, missing in XML" % aname))
+        if src_xml:
+            if name not in src_xml:
+                issues.append((name, "no source XML"))
+            elif name not in REKEY:
+                def seqs(x):
+                    return {k: v[0] for k, v in x.items()}
+                xa = seqs(parse_xml(src_xml[name]))
+                for aname, xseq in xa.items():
+                    if aname not in acts:
+                        issues.append((name, "%s: in XML, missing in JSON" % aname))
+                    elif xseq != acts[aname]:
+                        issues.append((name, "%s: XML/JSON sequence differ" % aname))
+                for aname in acts:
+                    if aname not in xa and any(k == "f" for k, _ in acts[aname]):
+                        issues.append((name, "%s: in JSON, missing in XML" % aname))
 
     print("units checked:", checked)
     print("issues:", len(issues))
     for n, i in issues:
         print("  ", n, "->", i)
 
-    if "-v" in sys.argv:
+    if args.verbose:
         table.sort(key=lambda r: -r[5])
         print("\nlongest actions (unit, action, frames, speed, sumDelay, seconds):")
         for row in table[:20]:

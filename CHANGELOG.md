@@ -8,6 +8,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Phase 2 Update — Modular Architecture & Low-RAM Optimization (2026-12-31)
+
+#### Added
+- **`BattleContext`** (`scripts/battle/battle_context.gd`): Lightweight static reference holder (`current_battle`, `current_hud`, `player()`) replacing fragile `/root/Battle` absolute node paths across battle scripts.
+- **Modular `BattleCharacter` subsystems** (`scripts/battle/unit/`):
+  - `unit_ai.gd` (`UnitAI`): AI throttling, Frog/Mon/Hero AI, `AIDirector` integration, gear/ramen AI, and 4-tier tactical behaviors.
+  - `unit_combat.gd` (`UnitCombat`): Hitbox overlap, projectile processing, damage calculation, hit reactions/CC, mind control, buffs/DoTs, and kill rewards.
+  - `unit_stats.gd` (`UnitStats`): Stat parsing, Level 1–6 progression, difficulty scaling, timers/cooldowns, Gear Shop effects, and HP bar/avatar syncing.
+  - `unit_timeline.gd` (`UnitTimeline`): Frame-event animation timeline playback, action changes/resumes, and `command*` handlers.
+- **Modular `BattleOverrides` & Hero Extension Framework** (`scripts/battle/overrides/`, `scripts/battle/heroes/`):
+  - `override_tables.gd` (`OverrideTables`), `override_hero_ai.gd` (`OverrideHeroAI`), `override_summon_ai.gd` (`OverrideSummonAI`), and `override_mechanics.gd` (`OverrideMechanics`).
+  - `hero_behavior.gd` (`HeroBehavior`) Strategy base class and `hero_registry.gd` (`HeroRegistry`) wired into `BattleOverrides` for clean future hero additions.
+- **Modular HUD components** (`scripts/battle/hud/`):
+  - `training_panel.gd` (`TrainingPanel`), instantiated only in Training Mode.
+  - `battle_minimap.gd` (`BattleMinimap`), throttled to 12 Hz updates to reduce per-frame overhead on mobile.
+  - `kill_feed.gd` (`KillFeed`), encapsulating kill banner queueing, kill streak animations, and announcer audio.
+- **Modular Battle Arena subsystems** (`scripts/battle/arena/`):
+  - `battle_spawner.gd` (`BattleSpawner`): Squad/hero spawning, towers, Guardians, Frog waves, and Frog tier escalation.
+  - `battle_vfx.gd` (`BattleVfx`): Floating damage/heal/coin text, arena VFX spawning, and Ougi Cut-In orchestration.
+- **Memory Management**: Added `UnitLoader.clear_cache()` and `AudioManager.clear_stream_cache()`, triggered on `Battle._exit_tree()` to prevent RAM accumulation across matches on 4 GB Android devices.
+
+#### Changed
+- Slimmed `battle_character.gd` (4,392 → 1,579 lines), `battle_overrides.gd` (4,909 → 305 lines), `hud.gd` (1,313 → 951 lines), and `battle.gd` (1,069 → 620 lines) into thin orchestrator facades preserving full backwards compatibility.
+- Connected `AudioManager.preload_group()` to the `"preload"` setting stored in `SaveGame` (toggled from `PauseLayer`).
+- Added dirty-check caching to `BattleHUD` status/cooldown/lock labels to avoid redundant UI text updates every frame.
+- Removed static placeholder nodes (`MapFloor/Tree/Tower`, dummy `Player`/`Enemy` Kakashi) from `scenes/battle.tscn` and dead `HUD/Status` lookups from `battle.gd`, unifying dynamic hero spawning.
+- Parameterized all `tools/` Python scripts (`tools/audit_animation_timing.py`, `tools/make_long_map.py`, and `tools/cocos_import/*.py`) with `argparse` CLI flags (`--godot`, `--cocos` / `--src-dir`), environment variables (`NARUTO_SENKI_GODOT`, `NARUTO_SENKI_COCOS`), and repo-relative defaults instead of hardcoded Windows paths.
+
+#### Fixed
+- Added freed-instance guards (`_valid_node()` / `is_instance_valid()`) on unit reference reads (`main_target`, `master_unit`, `slayer`, `sticker`, `monster_array`, `_hp_bar`) across `unit/`, `overrides/`, `battle_character.gd`, and `battle.gd` to prevent `Trying to assign invalid previously freed instance` runtime crashes when units die and are freed.
+- Fixed missing `parent="."` on `MapLayer` in `scenes/battle.tscn`.
+
+---
+
 ### Phase 1 Update — Mode Cleanup, Difficulty System & Training Mode (2026-12-31)
 
 #### Added
@@ -32,10 +66,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Added comprehensive technical documentation in `PROJECT_OVERVIEW.md`.
 
 #### Changed
-- Repurposed **Hardcore** from a standalone mode into a selectable difficulty for `1v1`, `3v3`, and `4v4`:
-  - Uses faster `7.5s` Frog wave intervals (vs `15.0s` in Normal).
-  - Enables rotating battle BGM playlist (`_hardcore_playlist`), Hardcore score/rank calculation, and Hardcore coin rewards.
-  - Enables `AIDirector` (`directors_enabled = true`) for coordinated team AI in Hardcore `3v3` and `4v4`.
+- Repurposed **Hardcore** from a standalone mode into the highest tier of the 4-level Difficulty System for `1v1`, `3v3`, and `4v4`:
+  - Keeps Frog wave intervals uniform at `15.0s` across all difficulties while focusing Hard/Hardcore challenge on smarter AI combat and stat scaling.
+  - Enables rotating battle BGM playlist (`_hardcore_playlist`), Hardcore score/rank calculation, Guardian defense, and `2x` coin rewards.
+  - Enables `AIDirector` (`directors_enabled = true`) for coordinated enemy team AI in Hard and Hardcore `3v3`/`4v4`.
 - Rebuilt the `mode_select.gd` card layout to display the 5 active modes (`1v1`, `3v3`, `4v4`, `deathmatch`, `training`).
 - Replaced HyperCore cheat properties/methods in `battle.gd` and `battle_character.gd` with Training Mode equivalents (`training_no_cd`, `training_speed`, `training_dummy_attack`, `apply_training_speed`).
 - Changed `BattleCharacter._is_hardcore_game()` fallback default from `true` to `false` to match `"normal"` default difficulty.

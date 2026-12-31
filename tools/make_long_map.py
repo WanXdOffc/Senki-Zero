@@ -9,11 +9,13 @@ The game loads a map either from the YATI-imported `.tmx` scene or, when no
 `tools/long_map_6.tmx` for reference/regeneration.  No `.tmx` is left in
 `assets/maps/`, so `Battle._map_scene()` returns null and the PNG path is used.
 """
-import base64, gzip, struct, json, os, re
+import argparse, base64, gzip, struct, json, os, re, zlib
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from PIL import Image
 
-GODOT = r"C:\Users\LRX\Documents\naruto-senki"
+DEFAULT_GODOT = Path(__file__).resolve().parents[1]
+GODOT = os.environ.get("NARUTO_SENKI_GODOT", str(DEFAULT_GODOT))
 MAPS = os.path.join(GODOT, "assets", "maps")
 OUT = os.path.join(MAPS, "generated")
 TOOLS = os.path.join(GODOT, "tools")
@@ -83,6 +85,18 @@ def build_spawns():
 
 
 def main():
+    global GODOT, MAPS, OUT, TOOLS, SRC, DST_TMX
+    parser = argparse.ArgumentParser(description="Build 2x-wide long map (map 6) from map 1.")
+    parser.add_argument("--godot", default=GODOT,
+                        help="Path to the Godot project root (default: repo root or NARUTO_SENKI_GODOT).")
+    args = parser.parse_args()
+    GODOT = os.path.abspath(args.godot)
+    MAPS = os.path.join(GODOT, "assets", "maps")
+    OUT = os.path.join(MAPS, "generated")
+    TOOLS = os.path.join(GODOT, "tools")
+    SRC = os.path.join(MAPS, "1.tmx")
+    DST_TMX = os.path.join(TOOLS, "long_map_6.tmx")
+
     os.makedirs(OUT, exist_ok=True)
     src_root = ET.parse(SRC).getroot()
     src_w = int(src_root.get("width"))

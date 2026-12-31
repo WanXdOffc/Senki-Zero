@@ -1,6 +1,6 @@
 # Project Overview — Naruto Senki (Godot 4 Port)
 
-Dokumentasi teknis komprehensif berdasarkan analisis seluruh codebase proyek `naruto-senki-godot`.
+Dokumentasi teknis komprehensif berdasarkan kondisi aktual codebase proyek `naruto-senki-godot` (setelah selesai **Tahap 1** dan **Tahap 2A–2D**).
 
 ---
 
@@ -10,7 +10,6 @@ Dokumentasi teknis komprehensif berdasarkan analisis seluruh codebase proyek `na
 - **Engine & Renderer**: **Godot 4.7** (GDScript, tanpa .NET).
   - Desktop menggunakan renderer **Forward Plus** (`d3d12` di Windows).
   - Mobile menggunakan **GL Compatibility** (`etc2_astc` aktif).
-  - Physics engine dikonfigurasi ke `Jolt Physics` untuk 3D (meski game sepenuhnya 2D/2.5D).
   - Resolusi viewport `1280x720` (`canvas_items`, aspect `expand`), dengan sistem tata letak UI internal berbasis tinggi virtual `320 px` (`DESIGN_H = 320.0`, `GameData.RES = Vector2(570, 320)`).
 - **Plugin / Addon**:
   - **YATI v1.7.1** (`addons/YATI/`, karya Roland Helmerichs) — Editor plugin untuk mengimpor file peta Tiled (`.tmx`) menjadi `PackedScene` Godot, dipadukan dengan `tools/tiled/map_post_process.gd` untuk mengonversi `TileMap` menjadi `TileMapLayer` dan membuang node helper `object`/`meta`.
@@ -19,7 +18,7 @@ Dokumentasi teknis komprehensif berdasarkan analisis seluruh codebase proyek `na
   - **Android** (`cy.narutosenki.game`, `armeabi-v7a` & `arm64-v8a`) → `../NarutoSenkiCy.apk`
 - **Genre & Mekanik Utama**:
   - **2D / 2.5D Side-Scrolling Arena Brawler / MOBA** (porting non-komersial dari *Naruto Senki* versi Cocos2d-x V2/Cysenki).
-  - Pertarungan tim **Konoha vs Akatsuki** pada arena satu lane dengan kedalaman sumbu-Y (`y_sort_enabled`), disertai wave minion (*Frog*), pertahanan *Tower* & *Center*, *Guardian* penjaga base, sistem level (Lv 1–6) & EXP, Chakra & *Ougi* (Jutsu pamungkas), sistem *Gear/Shop*, serta dukungan kontrol keyboard (`WASD`, `J/U/I/O/K/H/L`, `Esc`) maupun kontrol sentuh (*virtual joystick* & tombol layar).
+  - Pertarungan tim **Konoha vs Akatsuki** pada arena satu lane dengan kedalaman sumbu-Y (`y_sort_enabled`), disertai wave minion (*Frog*), pertahanan *Tower* & *Center*, *Guardian* penjaga base, sistem level (Lv 1–6) & EXP, Chakra & *Ougi* (Jutsu pamungkas), sistem *Gear/Shop*, 4 tingkat kesulitan (*Easy / Normal / Hard / Hardcore*), **Training Mode**, serta dukungan kontrol keyboard (`WASD`, `J/U/I/O/K/H/L`, `Esc`, `F11`) maupun kontrol sentuh (*virtual joystick*, tombol layar, dan *Control Layout Editor*).
 
 ---
 
@@ -31,74 +30,94 @@ naruto-senki-godot/
 ├── export_presets.cfg          # Konfigurasi ekspor Windows Desktop & Android
 ├── test_preview.tscn           # Scene uji coba animasi sprite di editor
 ├── addons/YATI/                # Plugin importer Tiled (.tmx -> PackedScene)
-├── scenes/                     # File .tscn (kebanyakan root node kosong yang diisi via skrip)
+├── scenes/                     # File .tscn (root node ringan yang diisi via skrip)
 ├── scripts/
-│   ├── battle/                 # Logika gameplay battle, AI, HUD, efek, shop, result
+│   ├── battle/                 # Sistem pertarungan modular
+│   │   ├── arena/              # Spawner skuad/tower/frog/guardian & arena VFX/Ougi cut-in
+│   │   ├── heroes/             # Kerangka strategi HeroBehavior & HeroRegistry (ekstensi hero)
+│   │   ├── hud/                # Komponen UI HUD (TrainingPanel, BattleMinimap, KillFeed)
+│   │   ├── overrides/          # Tabel statis, AI hero, AI summon/clone, dan mekanik khusus
+│   │   └── unit/               # Sub-modul BattleCharacter (UnitAI, UnitCombat, UnitStats, UnitTimeline)
 │   ├── data/                   # Autoload data global, save/load, audio, lokalisasi, Resource
-│   └── ui/                     # Menu, layar pemilihan, loading, pause, pengaturan, fx
+│   └── ui/                     # Menu, layar pemilihan mode/hero, loading, pause, layout editor, fx
 ├── assets/                     # Atlas PNG+JSON, SpriteFrames, data unit, audio, font, map
-└── tools/                      # Skrip Python/GDScript pipeline konversi & audit (tidak diekspor)
+└── tools/                      # Skrip Python/GDScript pipeline konversi & audit (CLI/env portable)
 ```
 
 ### Pemetaan Skrip Utama
 
 #### `scenes/`
-Semua `.tscn` di folder ini sangat ringan (9–77 baris) karena UI dibangun secara prosedural oleh skripnya masing-masing:
+Semua `.tscn` di folder ini ringan karena tampilan dibangun secara prosedural oleh skripnya:
 - `start_menu.tscn`, `mode_select.tscn`, `select.tscn`, `skill.tscn`, `load.tscn`, `settings.tscn`, `credits.tscn` — Root `Control` untuk masing-masing layar menu.
-- `battle.tscn` — Root `Node2D` arena pertarungan (memuat placeholder `MapFloor/Tree/Tower`, `Player`, `Enemy` + `Camera2D`, `HUD/Result`, dan `BattleHUD`).
-- `battle_unit.tscn` — Template `Node2D` (`BattleCharacter` + `AnimatedSprite2D`) untuk spawn unit dinamis (hero tambahan, clone, frog, tower, summon, projectile).
+- `battle.tscn` — Root `Node2D` arena pertarungan dengan container bersih `MapLayer` (`Node2D`) dan `BattleHUD` (`CanvasLayer`); seluruh hero, tower, dan peta di-spawn secara dinamis.
+- `battle_unit.tscn` — Template `Node2D` (`BattleCharacter` + `AnimatedSprite2D`) untuk semua entitas unit.
 
 #### `scripts/data/` (Autoload & Data Core)
 - `game_data.gd` (`GameData`) — Konstanta global: daftar 36 hero, 11 form, 3 clone, 7 kugutsu, 6 summon, 4 projectile, 77 skill/mon, 9 deskripsi `GEAR_INFO`, `ACTION_FLAGS`, `Z_*`, serta konstanta timing animasi.
 - `unit_data.gd` (`UnitData`) — `Resource` kustom (`id`, `source`, `actions: Array[Dictionary]`) penyimpan metadata dan urutan langkah frame/event setiap unit.
-- `save_game.gd` (`SaveGame`, **Autoload**) — Menyimpan/memuat `user://savegame.json` (terenkode XOR `0x5A` + Base64): jumlah koin, rekor menang & waktu tercepat per hero kanonik, perhitungan skor/rank (`Defeat`, `C`–`SSS`, `SR`–`SSSR`), pengaturan audio/layar/HUD, serta pintasan `F11` fullscreen.
-- `audio_manager.gd` (`AudioManager`, **Autoload**) — Mengelola bus `Music`, `SFX` (pool 16 player), dan `Voice` (pool 4 player); menyediakan fade BGM, preloading grup dari `audio_manifest.json`, dan sinkronisasi volume dengan `SaveGame`.
+- `save_game.gd` (`SaveGame`, **Autoload**) — Menyimpan/memuat `user://savegame.json` (terenkode XOR `0x5A` + Base64): koin, rekor menang & waktu tercepat per hero kanonik, perhitungan skor/rank (`Defeat`, `C`–`SSS`, `SR`–`SSSR`) dengan `coin_mult` per difficulty, pengaturan audio/layar/HUD/`preload`, serta pintasan `F11` fullscreen.
+- `audio_manager.gd` (`AudioManager`, **Autoload**) — Mengelola bus `Music`, `SFX` (pool 16 player), dan `Voice` (pool 4 player); menyediakan fade BGM, preloading grup yang menghormati setting `"preload"` di `SaveGame`, serta `clear_stream_cache()` untuk menghemat RAM saat keluar battle.
 - `strings.gd` (`Strings`, **Autoload**) — Memuat terjemahan `.translation` (`en`/`zh`) ke `TranslationServer`.
 
 #### `scripts/ui/`
-- `game_config.gd` (`GameConfig`, **Autoload**) — Menyimpan state sesi pertandingan lintas scene (`mode`, `player_roster`, `enemy_roster`, `map_id`, `player_group`, `view_name`).
+- `game_config.gd` (`GameConfig`, **Autoload**) — Menyimpan state sesi pertandingan lintas scene (`mode`, `difficulty`, `player_roster`, `enemy_roster`, `map_id`, `player_group`, `view_name`) beserta helper `get_difficulty_config()` dan `is_hardcore()`.
 - `screen_fx.gd` (`ScreenFx`, **Autoload**) — `CanvasLayer` tertinggi (layer 128) untuk transisi fade antar-scene (`transition_to_scene`), screen flash, dan camera/node shake.
 - `start_menu.gd` — Menu utama dengan carousel 3 item (`Play`, `Credits`, `Exit`), running text notice, tombol Settings/News/Login, serta rotasi ilustrasi karakter.
-- `mode_select.gd` — Layar pemilihan 7 mode permainan (`1v1`, `3v3`, `4v4`, `hardcore`, `clone`, `all_vs_all`, `deathmatch`).
-- `select_layer.gd` — Grid pemilihan hero 3 halaman (total 36 karakter), penunjukan slot P1/COM & rekan setim, preview potret/nama, serta pemutaran voice intro.
-- `skill_layer.gd` & `skill_labels.gd` — Halaman detail karakter: menampilkan rank penguasaan (berdasarkan jumlah menang), tombol preview transformasi form, dan teks penjelasan 5 skill (`SkillLabels`).
+- `mode_select.gd` — Layar pemilihan 5 mode aktif (`1v1`, `3v3`, `4v4`, `deathmatch`, `training`) disertai overlay pemilih 4 tingkat kesulitan (`Easy`, `Normal`, `Hard`, `Hardcore`) untuk mode `1v1`, `3v3`, dan `4v4`.
+- `select_layer.gd` — Grid pemilihan hero 3 halaman (36 karakter), penunjukan slot P1/COM & rekan setim (termasuk P1 + Dummy musuh pada `training`), preview potret/nama, info difficulty aktif, serta voice intro.
+- `skill_layer.gd` & `skill_labels.gd` — Halaman detail karakter: rank penguasaan, preview transformasi form, dan teks penjelasan 5 skill (`SkillLabels`).
 - `load_layer.gd` — Layar loading dengan tip acak, animasi karakter berjalan, pre-resolve aset unit via `UnitLoader`, dan `ResourceLoader.load_threaded_request` untuk `battle.tscn`.
 - `settings.gd` — Pengaturan volume `BGM`, `Sound`, `Mute`, serta skala tombol HUD (`HudLayout`).
 - `credits_layer.gd` — Halaman disclaimer & kredit.
-- `pause_layer.gd` — Overlay pause (`CanvasLayer` layer 40) dengan tombol Resume, Control Layout, Skill Size, Back to Menu (beserta dialog konfirmasi), dan toggle `bgm`/`voice`/`preload`.
-- `layout_editor.gd` — Editor drag-and-drop in-game untuk memindahkan posisi kontrol virtual di `BattleHUD`.
+- `pause_layer.gd` — Overlay pause (`CanvasLayer` layer 40) dengan info difficulty aktif, Resume, Control Layout, Skill Size, Back to Menu (beserta konfirmasi), dan toggle `bgm`/`voice`/`preload`.
+- `layout_editor.gd` — Editor drag-and-drop in-game untuk memindahkan posisi 11 kontrol virtual di `BattleHUD`.
 - `cc_tips.gd` (`CCTips`) — Toast/popup teks singkat di bagian bawah layar.
 
-#### `scripts/battle/`
-- `battle.gd` — Manajer utama arena pertarungan: setup peta, spawn skuad/tower/guardian/wave frog, rotasi BGM, sistem poin/kill, kondisi menang/kalah, efek angka damage/koin, dan cut-in Ougi.
-- `battle_character.gd` (`BattleCharacter`) — Entitas inti seluruh unit (Hero, Clone, Frog, Tower, Mon, Kugutsu, Kuchiyose, Bullet, Trap); menangani state machine, timeline animasi-event, pergerakan 2.5D, hit detection, kalkulasi damage, level/EXP, gear, status buff/debuff, dan AI unit.
-- `battle_overrides.gd` (`BattleOverrides`) — Kumpulan tabel dan logika khusus per-karakter/summon (4.909 baris): AI prioritas tiap hero, aturan transformasi, mekanik *change action*, summon berantai, pasif unik (Lee 8 Gates, Tobi Phasing, Hidan Curse Reflect, Kakuzu Hearts, dll.).
-- `unit_loader.gd` (`UnitLoader`) — Resolver dan cache aset `UnitData` + `SpriteFrames` berdasarkan nama unit dan kategori (`KINDS`).
-- `ai_director.gd` (`AIDirector`) — Koordinator AI tingkat tim (`attack`, `defend`, `retreat`, `clear_frogs`).
-- `game_modes.gd` (`GameModes`) — Definisi parameter 7 mode permainan dan daftar 36 hero.
-- `gear_shop.gd` (`GearShop`) — UI toko in-battle untuk membeli maksimal 3 dari 9 gear.
-- `hud.gd` (`BattleHUD`) — Seluruh HUD pertempuran (joystick virtual, tombol skill/attack/item/gear, gauge ougi, minimap, kill feed/streak announcer, panel cheat HyperCore).
-- `hud_layout.gd` (`HudLayout`) — Penyimpanan & normalisasi koordinat custom layout dan skala tombol ke `SaveGame`.
-- `map_loader.gd` (`MapLoader`) — Pembaca JSON metadata peta dan tekstur layer PNG dari `assets/maps/generated/`.
-- `effect_defs.gd` & `effect.gd` — Definisi dan node `AnimatedSprite2D` sementara untuk VFX hit dan aura/buff.
-- `ougi_cutin.gd` & `ougi_gauge.gd` — Cut-in animasi penuh saat *Ougi* serta pengukur radial bar Chakra di atas tombol Ougi 1/2.
-- `result_screen.gd` (`ResultScreen`) — Layar hasil akhir pertandingan (K/D/Frog, gear, waktu, rank, reward koin).
-- `ui_atlas.gd` (`UiAtlas`) — Pembuat & cache `AtlasTexture` dari spritesheet `.png` + `.frames.json`.
+#### `scripts/battle/` (Arsitektur Modular)
+- **Konteks & Utilitas Inti**:
+  - `battle_context.gd` (`BattleContext`) — Registry referensi statis ringan (`current_battle`, `current_hud`, `player()`) yang menggantikan lookup path absolut `/root/Battle`.
+  - `unit_loader.gd` (`UnitLoader`) — Resolver & cache `UnitData` + `SpriteFrames` dengan `clear_cache()` yang dipanggil saat keluar dari `battle.tscn` untuk mencegah penumpukan RAM di Android 4GB.
+  - `ui_atlas.gd` (`UiAtlas`) — Pembuat & cache `AtlasTexture` dari spritesheet `.png` + `.frames.json`.
+  - `map_loader.gd` (`MapLoader`) — Pembaca JSON metadata peta dan tekstur layer PNG dari `assets/maps/generated/`.
+  - `game_modes.gd` (`GameModes`) — Definisi 5 mode permainan (`MODES`), tabel terpusat 4 tingkat kesulitan (`DIFFICULTIES`), dan daftar 36 hero (`HEROES`).
+  - `ai_director.gd` (`AIDirector`) — Koordinator AI tingkat tim (`attack`, `defend`, `retreat`, `clear_frogs`), aktif untuk tim musuh pada difficulty `hard`/`hardcore` di mode `3v3`/`4v4`.
+  - `gear_shop.gd` (`GearShop`), `result_screen.gd` (`ResultScreen`), `effect_defs.gd`, `effect.gd`, `ougi_cutin.gd`, `ougi_gauge.gd`, `hud_layout.gd`.
+- **Koordinator Arena & Sub-Modul (`scripts/battle/arena/`)**:
+  - `battle.gd` — Koordinator utama alur pertandingan: konfigurasi sesi, BGM/rotasi playlist, setup peta & kamera, kontrol Training Mode, kondisi menang/kalah, dan transisi ke `ResultScreen`.
+  - `arena/battle_spawner.gd` (`BattleSpawner`) — Spawn skuad hero, Tower/Center, Guardian (`Han`/`Roshi`), gelombang *Frog*, serta eskalasi tier Frog saat tower hancur.
+  - `arena/battle_vfx.gd` (`BattleVfx`) — Teks melayang damage/heal/koin, spawn VFX arena (`Effect`), dan orkestrasi *Ougi Cut-In* (`OugiBlend`, pause tree, penyembunyian VFX sementara).
+- **Entitas Unit & Sub-Modul (`scripts/battle/unit/`)**:
+  - `battle_character.gd` (`BattleCharacter`) — *Facade/orchestrator* unit: properti publik, `enum St`, sinyal, siklus hidup Godot, input pemain, fisika gerak & arc 2.5D, reborn, `load_unit`, `transform_form`, spawning, visual/shadow, serta wrapper delegasi ke 4 modul.
+  - `unit/unit_ai.gd` (`UnitAI`) — Throttling AI, Frog/Mon/Hero AI, integrasi `AIDirector`, *combat point*, retreat/base check, AI beli/pakai Gear & Ramen, dan 5 perilaku taktis difficulty (`ai_y_align`, `ai_combo_chain`, `ai_smart_kite`, `ai_focus_low_hp`, `ai_dodge_ougi`).
+  - `unit/unit_combat.gd` (`UnitCombat`) — Hitbox overlap, proyektil, `apply_damage`, reaksi hit & CC, mind control, latch/sticking, buff/aura, deheal/DoT, pull, serta award koin/XP kill.
+  - `unit/unit_stats.gd` (`UnitStats`) — Parsing stat, Level 1–6 & EXP, scaling difficulty, cooldown/chakra, timer, efek Gear Shop, item/ramen, HP bar, serta avatar Heart/Bamen.
+  - `unit/unit_timeline.gd` (`UnitTimeline`) — Interpreter timeline frame-event animasi, `play_loop`, `start_action`, `dispatch_event`, `change_action`/`resume_action`, slot/flag, Minato Rasengan, dan `command*`.
+- **Overrides & Kerangka Ekstensi Hero (`scripts/battle/overrides/`, `scripts/battle/heroes/`)**:
+  - `battle_overrides.gd` (`BattleOverrides`) — *Facade* tipis (~305 baris) yang mengekspor ulang seluruh 19 konstanta statis dan meneruskan panggilan ke `HeroRegistry` terlebih dahulu sebelum fallback ke modul `overrides/`.
+  - `overrides/override_tables.gd` (`OverrideTables`) — Seluruh tabel statis (`MON_SPAWN`, `GEAR_BUY`, `CHANGE_ACTIONS`, `TRANSFORMS`, `CLONE_*`, dll.) + helper query.
+  - `overrides/override_hero_ai.gd` (`OverrideHeroAI`) — Prioritas & fallback AI spesifik 36 hero (dikelompokkan per desa/faksi) serta Guardian AI.
+  - `overrides/override_summon_ai.gd` (`OverrideSummonAI`) — AI summon, clone, kugutsu, dan mon (`Kage`, `Mask*`, `Slug`, `Centipede`, `Kurama`, `Akamaru`, `Karasu`/`Sanshouuo`/`Saso`, `Parents`, Path Pain, Naruto clone).
+  - `overrides/override_mechanics.gd` (`OverrideMechanics`) — `create_clone`, pasif/reduksi damage, Lee 8 Gates (`hachimon`), Kakuzu hearts, Hidan curse reflect, Tobi phasing, trap khusus, dan aturan lock/dealloc.
+  - `heroes/hero_behavior.gd` (`HeroBehavior`) & `heroes/hero_registry.gd` (`HeroRegistry`) — Pola Strategy/Registry agar karakter baru di Tahap 4 dapat didaftarkan secara modular tanpa menumpuk di `override_*.gd`.
+- **HUD & Sub-Komponen (`scripts/battle/hud/`)**:
+  - `hud.gd` (`BattleHUD`) — Joystick virtual, tombol skill/ougi/item/gear, status plate dengan *dirty-check* label, integrasi `LayoutEditor` & `GearShop`, serta delegasi ke 3 sub-komponen.
+  - `hud/training_panel.gd` (`TrainingPanel`) — Panel latihan *collapsible* (`NO CD`, `SPEED`, `FULL CKR`, `MAX LV`, `+3000 COIN`, `HEAL / RESET`, `DUMMY: IDLE / ATTACK`), hanya di-instantiate saat `training`.
+  - `hud/battle_minimap.gd` (`BattleMinimap`) — Pelacakan & pembaruan ikon hero/tower/guardian pada minimap dengan throttling 12 Hz.
+  - `hud/kill_feed.gd` (`KillFeed`) — Antrean banner kill, kill streak (`DoubleKill`–`MonsterKill`), animasi shake, dan announcer suara.
 
 #### `assets/` & `tools/`
-- `assets/atlas/` — Spritesheet UI, efek, map, potret, dan unit beserta file indeks `.frames.json`.
-- `assets/data/units/` — 156 pasangan `.json` + `.tres` (`UnitData`) untuk seluruh karakter, summon, kugutsu, guardian, frog, tower, dan proyektil.
+- `assets/atlas/` — Spritesheet UI, efek, map, potret, dan unit beserta indeks `.frames.json`.
+- `assets/data/units/` — 156 pasangan `.json` + `.tres` (`UnitData`) untuk seluruh unit.
 - `assets/sprites/Unit/` — `SpriteFrames` `.tres` hasil generasi untuk seluruh unit.
 - `assets/maps/` — `1.tmx`–`5.tmx` beserta `.png` tileset/background, dan folder `generated/` berisi layer PNG komposit + `1.json`–`6.json`.
-- `assets/audio/` — SFX, voice karakter/intro/ougis, suara menu, dan 15 track `Battle1..15.ogg` + musik menu/select/loading/credits, diindeks oleh `assets/data/audio_manifest.json`.
-- `assets/fonts/` — Bitmap fonts (`.fnt`/`.png`) dan `njnaruto.ttf` di root.
-- `tools/` — Skrip konversi aset dari Cocos2d-x (`tools/cocos_import/*.py`), generator map 36v36 (`make_long_map.py`), audit timing animasi (`audit_animation_timing.py`), generator ikon (`make_icons.gd`), dan verifikasi preset ekspor (`verify_export_presets.gd`).
+- `assets/audio/` — SFX, voice, suara menu, dan 15 track `Battle1..15.ogg`, diindeks oleh `assets/data/audio_manifest.json`.
+- `tools/` — Skrip Python konversi aset (`tools/cocos_import/*.py`), generator map (`make_long_map.py`), dan audit timing (`audit_animation_timing.py`) yang seluruhnya kini mendukung argumen CLI (`--godot`, `--cocos` / `--src-dir`) dan *environment variable* (`NARUTO_SENKI_GODOT`, `NARUTO_SENKI_COCOS`) dengan default relatif terhadap root repositori.
 
 ---
 
 ## 3. Alur Permainan (Game Flow & Scene Loop)
 
-Perpindahan antar-scene hampir seluruhnya menggunakan `ScreenFx.transition_to_scene(path, duration)` yang melakukan fade-out/fade-in dengan `ColorRect` pada layer 128 (`PROCESS_MODE_ALWAYS`), sementara konfigurasi pertandingan dibawa oleh singleton `GameConfig`.
+Perpindahan antar-scene menggunakan `ScreenFx.transition_to_scene(path, duration)` pada layer 128 (`PROCESS_MODE_ALWAYS`), sedangkan konfigurasi sesi dibawa oleh singleton `GameConfig`.
 
 ```text
                        ┌──────────────────────────┐
@@ -112,9 +131,10 @@ Perpindahan antar-scene hampir seluruhnya menggunakan `ScreenFx.transition_to_sc
           ▼                        │ [Play]                     ▼                 │
    credits.tscn                    ▼                     settings.tscn            │
                             mode_select.tscn                                      │
-                             │            │                                       │
-             [no_pick:       │            │ [Mode lain]                           │
-              Deathmatch]    │            ▼                                       │
+                             │  (1v1/3v3/4v4 -> Difficulty Popup:                 │
+             [no_pick:       │   Easy / Normal / Hard / Hardcore)                 │
+              Deathmatch]    │            │                                       │
+                             │            ▼                                       │
                              │       select.tscn ◄───────► skill.tscn             │
                              │            │                                       │
                              └─────┬──────┘ [randomize_map()]                     │
@@ -124,165 +144,95 @@ Perpindahan antar-scene hampir seluruhnya menggunakan `ScreenFx.transition_to_sc
                                    │                                              │
                                    ▼                                              │
                               battle.tscn                                         │
-                        ├──► PauseLayer ──► [Surrender / Yes] ────────────────────┤
+                        ├──► PauseLayer ──► [Back to Menu / Yes] ─────────────────┤
                         └──► Victory/Defeat ──► ResultScreen ──► [Close] ─────────┘
 ```
 
 ### Rincian Alur Scene
-1. **Main Menu (`start_menu.tscn`)**: Scene awal (`run/main_scene`). Pengguna menggeser atau mengetuk carousel 3 opsi (`play`, `credits`, `exit`), atau membuka `settings.tscn` / popup `CCTips` (`news_btn`, `login_btn`).
-2. **Mode Select (`mode_select.tscn`)**: Ketukan pertama memilih & memfokuskan kartu mode; ketukan kedua pada mode yang sama memanggil `GameConfig.start_mode(mode)`. Jika mode memiliki flag `no_pick` (`deathmatch`), game langsung mengacak map (`1..5`) dan masuk ke `load.tscn`; selain itu berpindah ke `select.tscn`.
+1. **Main Menu (`start_menu.tscn`)**: Scene awal (`run/main_scene`). Pengguna menggeser/mengetuk carousel 3 opsi (`play`, `credits`, `exit`), atau membuka `settings.tscn` / popup `CCTips` (`news_btn`, `login_btn`).
+2. **Mode Select (`mode_select.tscn`)**: Menampilkan 5 kartu mode (`1v1`, `3v3`, `4v4`, `deathmatch`, `training`). Pada `1v1`, `3v3`, dan `4v4`, konfirmasi kartu membuka overlay pilihan 4 tingkat kesulitan (`Easy`, `Normal`, `Hard`, `Hardcore`). Mode `deathmatch` (`no_pick`) langsung mengacak map (`1..5`) menuju `load.tscn`, sedangkan `training` otomatis me-reset `difficulty = "normal"` lalu masuk ke `select.tscn`.
 3. **Character Select (`select.tscn`) & Skill Info (`skill.tscn`)**:
-   - Menyesuaikan ukuran `player_roster` & `enemy_roster` di `GameConfig` sesuai jumlah slot mode.
-   - Mode `clone` mengisi seluruh tim dengan 1 hero pilihan; mode `all_vs_all` memakai `solo_pick` (pemain hanya memilih hero utamanya).
-   - Ketukan pertama pada sel hero menampilkan preview potret & voice intro; ketukan kedua mengonfirmasi pengisian slot aktif (jika ada slot kosong di `battle.gd`, AI akan mengisinya secara acak dari `GameModes.HEROES`).
-   - Tombol `Skill` membuka `skill.tscn` untuk melihat detail 5 skill, rekor kemenangan, dan preview transformasi; tombol `Start` memanggil `GameConfig.randomize_map()` lalu pindah ke `load.tscn`.
-4. **Loading (`load.tscn`)**: Memanggil `UnitLoader.resolve()` untuk seluruh hero di roster dan menjalankan `ResourceLoader.load_threaded_request("res://scenes/battle.tscn")`. Menunggu minimal `1.5` detik dan maksimal `4.0` detik sebelum masuk ke `battle.tscn`.
-5. **Battle (`battle.tscn`)**: Berjalan hingga seluruh *Tower/Center* salah satu tim hancur, atau salah satu tim mencapai `kill_target` (15 kill di mode `deathmatch`), atau hero non-respawn mati.
-6. **Result & Loop Kembali**: `Battle._end_match()` menghitung skor, memanggil `SaveGame.record_match()` (menyimpan koin, rank, win, best time), lalu menampilkan overlay `ResultScreen`. Menekan tombol tutup (`close_btn1.png`) atau memilih `Back to Menu` dari `PauseLayer` akan kembali ke `start_menu.tscn`.
+   - Menyesuaikan ukuran `player_roster` & `enemy_roster` di `GameConfig` sesuai mode (pada `training`: 1 hero P1 + 1 Dummy musuh; slot kosong diisi acak saat Start).
+   - Menampilkan badge difficulty aktif untuk mode bertingkat kesulitan.
+   - Tombol `Skill` membuka `skill.tscn` untuk detail 5 skill, rekor menang, dan preview transformasi; tombol `Start` memanggil `GameConfig.randomize_map()` lalu pindah ke `load.tscn`.
+4. **Loading (`load.tscn`)**: Memanggil `UnitLoader.resolve()` untuk hero di roster dan menjalankan `ResourceLoader.load_threaded_request("res://scenes/battle.tscn")`.
+5. **Battle (`battle.tscn`)**: Berjalan hingga seluruh *Tower/Center* salah satu tim hancur, atau salah satu tim mencapai `kill_target` (15 kill di `deathmatch`). Pada `training`, pertarungan berjalan tanpa akhir otomatis dan tidak mencatat hasil ke `SaveGame`.
+6. **Result & Loop Kembali**: `Battle._end_match()` menghitung skor, memanggil `SaveGame.record_match()` dengan pengali `coin_mult`, lalu menampilkan `ResultScreen` (termasuk label difficulty). Keluar dari `battle.tscn` otomatis membersihkan cache `UnitLoader` (dan cache stream `AudioManager` bila setting `"preload"` nonaktif).
 
 ---
 
 ## 4. Arsitektur Sistem Inti (Core Systems)
 
-### A. Battle System (`battle.gd`, `battle_character.gd`, `unit_loader.gd`, `battle_overrides.gd`)
+### A. Battle System (`battle.gd`, `arena/`, `unit/`, `unit_loader.gd`, `battle_overrides.gd`)
 
-- **Pemuatan Unit (`UnitLoader`)**: `UnitLoader.resolve(name, kind)` mencari pasangan `UnitData` (`.tres`) dan `SpriteFrames` (`.tres`) di `assets/data/units/Unit/<Kind>/` dan `assets/sprites/Unit/<Kind>/` pada 8 kategori (`Ninja`, `Kuchiyose`, `Kugutsu`, `Guardian`, `Mon`, `Projectile`, `Tower`, `Frog`) dengan caching statis.
-- **Inisialisasi Arena (`battle.gd`)**:
-  - Mengonfigurasi node `Player` dan `Enemy` yang sudah ada di `battle.tscn`, lalu men-spawn hero tambahan menggunakan `battle_unit.tscn`.
-  - Mode `1v1` memberi modal awal khusus (`coin = 3000`, `exp = 2500` → Level 6, `ckr = 25000`, HP penuh).
-  - Mode `all_vs_all` mengaktifkan `char_hp_mult = 5.0`, `skill_cd_cut = 10.0`, `guardians_per_tower = true`, `directors_enabled = true`, serta mematikan `frog_enabled` dan `cutin_enabled`.
-- **Tower, Minion (*Frog*), & Guardian**:
-  - Tower (`TowerData`, HP 50.000) dan Center (`CenterData`, HP 80.000) ditempatkan dari objek `meta` peta dan menggunakan sprite dari atlas `Unit/Tower/Tower<map_id>`. Tower hanya menerima damage dari basic attack (`_is_basic` / `nAttack`) atau skill berjenis `n_hit` (`_damages_tower`).
-  - Gelombang *Frog* muncul tiap `frog_interval` (15 detik; 7.5 detik di mode `hardcore`) sebanyak 6 unit per sisi. Tier *Frog* dan bonus EXP meningkat seiring hancurnya tower lawan (`KotetsuFrog` → `IzumoFrog` → `KakashiFrog` untuk Konoha; `FemalePainFrog` → `PainFrog` → `ObitoFrog` untuk Akatsuki).
-  - Jika HP *Center* (atau setiap tower jika `guardians_per_tower = true`) turun di bawah 80% (`GUARDIAN_TRIGGER = 0.8`), `Battle` memanggil Guardian (`Han` / `Roshi`) dengan level 6.
-- **State Machine & Timeline Event (`BattleCharacter`)**:
-  - Enum `St`: `DEAD`, `IDLE`, `WALK`, `NATTACK`, `SATTACK`, `OATTACK`, `O2ATTACK`, `HURT`, `KNOCKDOWN`, `FLOAT`, `JUMP`, `AIRHURT`.
-  - Aksi di `UnitData` tidak memakai `AnimationPlayer`; `BattleCharacter._drive_timeline()` memutar langkah `frame` (default `5 fps` untuk `Idle`, `10 fps` untuk aksi lain) yang diselingi `event` secara sekuensial (`setDelay`, `setAttackBox`, `setMove`, `setCharge`, `setChargeB`, `setJump`, `stopJump`, `setBuff`, `setClone`, `setMon`, `setMonAttack`, `setBullet`, `setTrap`, `setSkillEffect`, `setCommand`, `setTransform`, `setOugis`, `setShadow`, `setDetonation`, `setActionResume`).
-- **Combat, Hit Reaction, Damage & Leveling**:
-  - Deteksi serangan (`_x_overlap`) mengecek jarak sumbu-X dan Y (dengan toleransi `origin_y` saat unit melompat/melayang) antara penyerang dan semua anggota grup `"characters"`.
-  - Tipe hit (`_react_to_hit`) menentukan efek kontrol: hitstun biasa (`l_hit`, `c_hit`), stun (`o2_hit`, `ob_hit` + DoT deheal), knockup parabola (`f_hit`, `f2_hit`, `b_hit`), air juggle (`ac_hit`), knockback (`o_hit`), tarikan (`ab_hit`, `s_hit`), penahanan/catch (`ct_hit` seperti Kuroari/Kamui/Shikamaru), slow (`sl_hit`), hingga teleport (`ts_hit`).
-  - Kalkulasi damage (`apply_damage`): `attack_value - defense + rand(0..49)` (atau menembus defense jika `has_armor_broken` atau skill khusus seperti Reaper Death Seal Hiruzen), lalu dikurangi persentase armor (`has_armor` 25% + `BattleOverrides.damage_reduction()`).
-  - Chakra (`ckr` cap 45.000 untuk Ougi 1 [LV2, butuh 15.000], `ckr2` cap 50.000 untuk Ougi 2 [LV4, butuh 25.000]) bertambah saat menerima damage, memukul dengan item/pasif tertentu, atau melalui klon Naruto.
-  - Level naik hingga `MAX_LEVEL = 6` berdasarkan ambang EXP (`500`, `1000`, `1500`, `2000`, `2500`), menambah `max_hp`, `n_attack.value`, dan `reborn_time` (kecuali mode `fixed_reborn`).
-- **Kustomisasi Karakter (`BattleOverrides`)**:
-  - Mengelola transformasi permanen (`Naruto` → `SageNaruto` → `RikudoNaruto`, `Jiraiya` → `SageJiraiya`, `Sasuke` → `ImmortalSasuke`, `Pain` → `Nagato`, `Lee` ↔ `RockLee`), mode sementara (`CHANGE_ACTIONS` seperti Susanoo, Sage/Butterfly/Kazekage/Paper/Flying Thunder God), mekanik hati Kakuzu, Gerbang Kedelapan Lee (`hachimon`), refleksi kutukan Hidan, dan mind control Ino (`_apply_mind_control`).
+- **Pemuatan Unit & Memori (`UnitLoader`)**: `UnitLoader.resolve(name, kind)` memuat pasangan `UnitData` (`.tres`) dan `SpriteFrames` (`.tres`) dari 8 kategori (`Ninja`, `Kuchiyose`, `Kugutsu`, `Guardian`, `Mon`, `Projectile`, `Tower`, `Frog`) dengan cache statis yang dikosongkan melalui `UnitLoader.clear_cache()` di `Battle._exit_tree()`.
+- **Spawning & Arena (`BattleSpawner` + `battle.gd`)**:
+  - Seluruh hero di-spawn dinamis lewat `BattleSpawner.spawn_hero()`. Mode `1v1` memberi modal awal khusus (`coin = 3000`, `exp = 2500` → Level 6, `ckr = 25000`, HP penuh). Mode `training` menempatkan Player dan Dummy berhadapan di tengah lane tanpa wave Frog maupun Guardian.
+  - Tower (`TowerData`, HP 50.000) dan Center (`CenterData`, HP 80.000) menerima damage dari basic attack atau hit `n_hit`.
+  - Gelombang *Frog* muncul setiap `15.0` detik di semua tingkat kesulitan (6 unit/sisi), dengan eskalasi tier (`KotetsuFrog` → `IzumoFrog` → `KakashiFrog`; `FemalePainFrog` → `PainFrog` → `ObitoFrog`) seiring hancurnya tower.
+  - Pada difficulty `hardcore`, jika HP *Center* turun di bawah 80% (`GUARDIAN_TRIGGER = 0.8`), `BattleSpawner` memanggil Guardian (`Han` / `Roshi`) Level 6.
+- **Entitas Unit Modular (`BattleCharacter` + `unit/`)**:
+  - `UnitTimeline` memutar timeline langkah `frame` (`5 fps` Idle, `10 fps` aksi lain) dan `event` (`setDelay`, `setAttackBox`, `setMove`, `setCharge`, `setJump`, `setBuff`, `setClone`, `setMon`, `setBullet`, `setTrap`, `setCommand`, `setTransform`, `setOugis`, dll.).
+  - `UnitCombat` menangani deteksi overlap X/Y, reaksi hit (`l_hit`, `c_hit`, `o2_hit`, `ob_hit`, `f_hit`, `ac_hit`, `o_hit`, `ab_hit`, `ct_hit`, `sl_hit`, `ts_hit`), kalkulasi damage + armor + `damage_reduction()`, deheal/DoT, mind control, serta award koin/XP.
+  - `UnitStats` menangani Level 1–6, EXP, Chakra (`ckr`/`ckr2`), cooldown, efek 9 item Gear Shop, HP bar, dan scaling stat khusus hero AI musuh berdasarkan profil difficulty.
+- **Overrides & Ekstensi (`BattleOverrides` + `overrides/` + `heroes/`)**:
+  - `BattleOverrides` mengecek `HeroRegistry.get_behavior(unit_name)` terlebih dahulu; jika tidak terdaftar, fallback ke `OverrideTables`, `OverrideHeroAI`, `OverrideSummonAI`, atau `OverrideMechanics`.
 
----
+### B. AI System (`ai_director.gd`, `unit/unit_ai.gd`, `overrides/override_hero_ai.gd`, `overrides/override_summon_ai.gd`)
 
-### B. AI System (`ai_director.gd`, `battle_character.gd`, `battle_overrides.gd`)
+Arsitektur AI memiliki dua lapis dengan 4 tingkat kesulitan yang hanya diterapkan pada **hero AI musuh** (rekan AI pemain dan Dummy `training` tetap memakai profil standar):
 
-Arsitektur AI terbagi menjadi dua lapis:
-
-1. **AI Taktis Per-Unit (`BattleCharacter._ai_throttled` tiap 0.1 detik)**:
-   - **Frog AI (`_handle_frog_ai`)**: Berjalan di jalur Y (`main_pos_y`) menuju sisi lawan, memprioritaskan Frog lawan, lalu Hero terdekat (jarak ≤ 64 px), lalu Tower.
-   - **Mon / Trap AI (`_mon_ai` & `BattleOverrides.mon_ai`)**: Mencari target sesuai tabel `MON_TARGETS`, mengejar atau meledak saat bersentuhan (`Rocket`, `Spider`, `ClayBird`, `Mine`, `Traps`), atau mengunci target (`Kage`).
-   - **Summon & Clone AI (`BattleOverrides.summon_ai` / `clone_ai`)**: Mengendalikan perilaku khusus seperti `Akamaru`, `Karasu`/`Sanshouuo`/`Saso`, `Parents`, `Kurama`, `Slug`, `Mask*`, `NarakaPath` beserta path Pain lainnya.
-   - **Hero AI (`_perform_ai`)**:
-     1. Evaluasi item/gear (`_tick_gear_ai` membeli gear sesuai preferensi `GEAR_BUY`, otomatis memakai Substitution Log `gear 6` saat HP < 50% dan terkena CC).
-     2. Cek kebutuhan mundur untuk heal di base (`_need_back_to_tower_to_restore_hp`, menggunakan ramen jika HP rendah dan punya cukup koin) atau bertahan saat base terancam (`_need_back_to_defend_tower`).
-     3. Jika tidak ada musuh dekat dan `AIDirector` aktif, jalankan order dari `AIDirector`.
-     4. Jika menemukan musuh (`Hero`/`Mon`), panggil `BattleOverrides.hero_priority()` (logika kombo spesifik per-hero) atau fallback ke `_hero_priority()` (evaluasi `ougi2` → `skill2` → `ougi1` → pertimbangan mundur berbasis selisih `enemy_combat_point - friend_combat_point` → `skill1` → `skill3` → `nAttack`).
-     5. Jika tidak ada hero musuh, serang `Frog` lalu `Tower` (`hero_fallback`).
+1. **AI Taktis Per-Unit (`UnitAI`)**:
+   - **Difficulty Scaling (`GameModes.DIFFICULTIES`)**:
+     - `easy` (*Genin*): tick `0.35s`, hesitation `35%`, HP/damage `0.8x`, CD `1.25x`, CKR `0.8x`, maks 1 gear, tanpa Substitution Log, `coin_mult = 0.75x`.
+     - `normal` (*Chunin*): tick `0.15s`, stat `1.0x`, `ai_y_align` aktif, `coin_mult = 1.0x`.
+     - `hard` (*Jonin*): tick `0.06s`, HP `1.2x`, damage `1.15x`, CD `0.85x`, CKR `1.25x`, instant gear buying, aggressive Sub Log, + taktik `ai_y_align`, `ai_combo_chain`, `ai_smart_kite`, `ai_focus_low_hp`, `coin_mult = 1.5x`.
+     - `hardcore` (*Kage*): tick `0.03s`, HP `1.45x`, damage `1.3x`, CD `0.70x`, CKR `1.5x`, seluruh 5 flag taktis termasuk `ai_dodge_ougi` (menghindar/counter saat lawan memulai animasi Ougi), rotasi musik hardcore, Guardian, dan `coin_mult = 2.0x`.
+   - **Frog, Mon, Summon & Clone AI**: Frog ditangani oleh `UnitAI.handle_frog_ai()`, sedangkan perilaku khusus summon/clone/kugutsu/mon didelegasikan ke `OverrideSummonAI`.
+   - **Hero AI**: Menggabungkan `OverrideHeroAI` (spesifik 36 hero) dengan fallback `UnitAI.hero_priority()` dan `combat_point_contribution()` (sudah diperbaiki mengecek `_can[1]`, `_can[2]`, `_can[3]`).
 
 2. **AI Strategis Tingkat Tim (`AIDirector`)**:
-   - Diperbarui tiap interval acak `3.0`, `5.0`, atau `7.0` detik (`_reassess()`).
-   - Menghasilkan 4 kemungkinan instruksi (`directive_for`):
-     - `defend`: Bertahan di tower yang paling banyak dikepung musuh jika jumlah tower tim `<= 1` atau ada `>= 4` musuh di dekat base.
-     - `clear_frogs`: Membersihkan minion jika terdapat `>= 3` Frog musuh yang sudah melewati garis tengah map dan ancaman base `< 2`.
-     - `retreat`: Mundur ke `base_guard_x` jika rata-rata rasio HP hero tim `< 0.35` dan jumlah tower tim `<=` tower musuh.
-     - `attack`: Instruksi default untuk mendorong lane.
-   - **Catatan**: Saat ini `directors_enabled` di `battle.gd` hanya diaktifkan pada mode `all_vs_all` (`false` pada mode lainnya).
-
----
+   - Diperbarui tiap interval `3.0` / `5.0` / `7.0` detik (`defend`, `clear_frogs`, `retreat`, `attack`).
+   - Aktif untuk tim musuh pada difficulty `hard` dan `hardcore` di mode tim (`3v3` & `4v4`).
 
 ### C. Data & Config (`scripts/data/`, `effect_defs.gd`, `game_modes.gd`, `gear_shop.gd`)
 
-- **Data Unit & Animasi (Resource `.tres`)**:
-  - Setiap unit disimpan sebagai file `.tres` bertipe `UnitData` di `assets/data/units/` dan `SpriteFrames` di `assets/sprites/Unit/`, yang dibangkitkan oleh skrip Python `tools/cocos_import/` dari data XML Cocos2d-x. File `.json` mentah hasil konversi juga tersimpan di folder yang sama.
-- **Konfigurasi Hardcoded di Skrip**:
-  - `GameModes` (`game_modes.gd`): Tabel `MODES` untuk `1v1`, `3v3`, `4v4`, `hardcore`, `clone`, `all_vs_all`, `deathmatch` serta `HEROES` (36 hero).
-  - `GameData` (`game_data.gd`): Daftar konstanta unit, role, `GEAR_INFO` (9 gear), dan parameter arena.
-  - `EffectDefs` (`effect_defs.gd`): Mapping nama efek (`n_hit`, `DarkFlame`, `Bagua`, aura buff seperti `jdBuff`, `hBuff`, `tBuff`, dll.) ke frame atlas.
-  - `SkillLabels` (`skill_labels.gd`): Kamus teks deskripsi 5 skill untuk 41 entri hero/form.
-  - `BattleOverrides` (`battle_overrides.gd`): Tabel perilaku spawn mon (`MON_SPAWN`), preferensi gear AI (`GEAR_BUY`), transformasi, dan `CHANGE_ACTIONS`.
-- **Gear Shop (`gear_shop.gd`)**:
-  - Menyediakan 9 item gear (indeks `0`–`8`), maksimal 3 gear per karakter, harga `500` koin (indeks `0, 3, 6` — item aktif: *Swift Ninja Shoes*, *Ninja Tool Trap*, *Substitution Log*) atau `1000` koin (item pasif: peningkat chakra, armor break, pengurang cooldown 5 detik, penguat ramen +3000 HP, dan +6000 Max HP + 25% damage reduction).
-- **Audio & Terjemahan**:
-  - `assets/data/audio_manifest.json` mengelompokkan seluruh file `.ogg` per karakter/grup untuk `AudioManager.preload_group()`.
-  - `assets/data/strings.csv` dan file `.translation` (`en`, `zh`) untuk `Strings`.
-- **Save Data (`save_game.gd`)**:
-  - Disimpan lokal di `user://savegame.json` dengan obfuscation XOR `0x5A` + Base64.
+- **Resource `.tres`**: `UnitData` (`assets/data/units/`) dan `SpriteFrames` (`assets/sprites/Unit/`).
+- **Tabel Terpusat di Skrip**: `GameModes` (5 mode + 4 difficulty + 36 hero), `OverrideTables` (tabel spawn mon, gear AI, transformasi, `CHANGE_ACTIONS`), `GameData` (konstanta unit & 9 gear), `EffectDefs` (mapping VFX), dan `SkillLabels` (deskripsi skill).
+- **Audio & Save**: `audio_manifest.json` untuk preloading opsional sesuai setting `"preload"`, dan `SaveGame` (`user://savegame.json`) dengan obfuscation XOR `0x5A` + Base64.
 
----
+### D. Map & UI (`map_loader.gd`, `hud.gd`, `hud/`, `arena/battle_vfx.gd`, `ougi_cutin.gd`)
 
-### D. Map & UI (`map_loader.gd`, `hud.gd`, `ougi_cutin.gd`)
-
-- **Sistem Map (`battle.gd` + `map_loader.gd`)**:
-  - `battle.gd` selalu memuat JSON metadata dari `assets/maps/generated/<id>.json` via `MapLoader.load_map()` untuk membaca ukuran map (`map_pixel_size`), koordinat spawn (`object`: `SpawnPoint01..06`), dan posisi tower (`meta`: `KonohaCenter`, `KonohaTower*`, `Akatsuki*`).
-  - Untuk visual tilemap, `battle.gd` memprioritaskan `res://assets/maps/<id>.tmx` (diimpor YATI menjadi `PackedScene` dengan `TileMapLayer`), sambil menyembunyikan layer `"tower"` karena tower di-spawn sebagai `BattleCharacter`. Jika file `.tmx` tidak ada (seperti map `6`), `battle.gd` fallback ke tekstur PNG layer komposit di `assets/maps/generated/` (`_build_map_layers_png`).
-  - Latar belakang langit/paralaks (`map_bg1..5.png`) ditempatkan pada `CanvasLayer` terpisah (`layer = -1`).
-- **Sistem UI & HUD (`hud.gd`, `ui_atlas.gd`, `ougi_cutin.gd`, `ougi_gauge.gd`, `hud_layout.gd`)**:
-  - Semua elemen antarmuka dirakit melalui kode dengan koordinat Y-up bergaya Cocos2d-x yang dikonversi ke Y-down Godot melalui helper `_px()` / `_tl()` dan diskalakan dengan `vp.y / 320.0`.
-  - `UiAtlas` memotong `AtlasTexture` secara lazy + ter-cache dari `assets/atlas/*.png` dan `*.frames.json`.
-  - `BattleHUD` memperbarui UI dengan **polling** di `_process()` terhadap properti `player` dan `Battle` (HP, EXP%, koin, K/D, skor tim, jam, cooldown skill/item/gear, gauge radial `OugiGauge` di `ougi_gauge.gd`, dan ikon minimap).
-  - Fitur HUD tambahan: `LayoutEditor` (drag-and-drop 11 kontrol HUD, tersimpan dinormalisasi di `SaveGame`), panel toggle **HyperCore** (`NO CD`, `ZERO RESPAWN`, `SPEED`), serta antrean banner kill & streak (`DoubleKill` hingga `MonsterKill` + announcer suara) di `Report`.
-  - `OugiCutIn` (`ougi_cutin.gd`): Dipanggil dari `battle.play_ougi_cutin()` saat event `setOugis`. Menggelapkan layar di belakang caster (`OugiBlend`), memfokuskan kamera ke caster, menyembunyikan VFX lain sementara, mem-pause `SceneTree`, dan memutar animasi slide-in portrait `<unit>_CutIn.png` + suara `Audio/Ougis/<unit>_ougis.ogg` selama 1 detik.
+- **Map**: Metadata spawn/tower dari `assets/maps/generated/<id>.json`; visual memprioritaskan `assets/maps/<id>.tmx` (YATI `TileMapLayer`) dengan fallback PNG komposit dan backdrop pada `CanvasLayer` (`layer = -1`).
+- **HUD Modular**: `BattleHUD` menampung joystick virtual, tombol aksi, `GearShop`, `PauseLayer`, dan `LayoutEditor`, sementara `TrainingPanel`, `BattleMinimap` (update 12 Hz), dan `KillFeed` dipisah ke `scripts/battle/hud/`. Label status (`hp`, `exp`, `coin`, `K/D`, skor, jam, angka CD, label lock Ougi) menerapkan *dirty check* sehingga hanya memperbarui node `Label` saat nilai berubah.
+- **Arena VFX & Ougi Cut-In (`BattleVfx` + `OugiCutIn`)**: Mengelola angka damage/heal/koin melayang, efek arena (`Effect`), serta animasi cut-in Ougi penuh saat event `setOugis`.
 
 ---
 
 ## 5. Status Fitur Saat Ini (Implemented vs Placeholder / WIP)
 
 ### Fitur yang Sudah Berfungsi Penuh
-- **Roster Lengkap**: Seluruh 36 hero yang dapat dipilih di `select.tscn` beserta 11 form lanjutan/Path, 3 clone, 7 kugutsu, 6 summon, 2 guardian, 6 frog, serta puluhan entitas skill/projectile memiliki `UnitData`, `SpriteFrames`, audio, dan integrasi gameplay/AI.
-- **7 Mode Permainan**: `1v1`, `3v3`, `4v4`, `hardcore` (HyperCore dengan panel cheat opsional), `clone`, `all_vs_all` (36 vs 36 dengan 5x HP, -10s CD, guardian per tower, dan `AIDirector`), serta `deathmatch` (random hero swap tiap respawn, target 15 kill).
-- **Sistem Pertarungan & Gear**: State machine combat, combo, air juggle, buff/debuff, transformasi, level 1–6, gear shop 9 item, minimap, kill feed/streak, dan layar hasil + penyimpanan rekor/koin ke `SaveGame`.
-- **Audio & Pengaturan**: Volume BGM/SFX/Voice terpisah, mute, fullscreen (`F11`), rotasi 3 track musik per map di mode hardcore, kontrol sentuh + keyboard, skala tombol, dan editor posisi kontrol HUD.
+- **Roster Lengkap**: 36 hero playable, 11 form lanjutan/Path, 3 clone, 7 kugutsu, 6 summon, 2 guardian, 6 frog, serta seluruh proyektil/trap.
+- **5 Mode Permainan & 4 Tingkat Kesulitan**: `1v1`, `3v3`, `4v4` (*Easy / Normal / Hard / Hardcore*), `Deathmatch` (15 kill, random swap on respawn), dan `Training Mode` dengan panel latihan *collapsible*.
+- **Arsitektur Modular & Hemat RAM**: Pemisahan `unit/`, `overrides/`, `heroes/`, `hud/`, `arena/`, penghapusan ketergantungan `/root/Battle` via `BattleContext`, pembersihan cache `UnitLoader` & `AudioManager`, setting `"preload"` berfungsi penuh, serta optimasi polling HUD & minimap 12 Hz.
+- **Audio, Save, & Kontrol**: Volume BGM/SFX/Voice terpisah, mute, fullscreen (`F11`), rotasi BGM hardcore, kontrol sentuh + keyboard, skala tombol, dan `LayoutEditor`.
 
-### Fitur Setengah Jadi, Hardcoded, atau Placeholder
-1. **Menu Online / News / Login (`start_menu.gd`, `strings.csv`, `game_data.gd`)**:
-   - `news_btn` dan `login_btn` di `StartMenu` hanya memunculkan toast `CCTips` (`ComingSoon` karena key `Notice` di `strings.csv` bernilai kosong; dan `ServerMainten`).
-   - Konstanta `GameData.SERVER = "https://game.naruto.re"` tidak pernah digunakan untuk koneksi jaringan.
-2. **Pemilihan Faksi (`GameConfig.player_group`)**:
-   - `battle.gd` sudah mendukung pemain berada di tim Akatsuki jika `GameConfig.player_group == "Akatsuki"`, tetapi tidak ada UI di `mode_select.gd` maupun `select_layer.gd` untuk mengganti nilai default `"Konoha"`.
-3. **Map 6 (*Long Map* 192×10 untuk 36 vs 36)**:
-   - `tools/make_long_map.py` telah menghasilkan `assets/maps/generated/6.json` beserta `6_floor.png` dan `6_tree.png` (dengan 6 tower per sisi). Namun `GameConfig.randomize_map()` hanya mengacak `MAP_MIN..MAP_MAX` (`1..5`), dan `battle.gd` (`_hardcore_playlist`) membatasi indeks BGM pada `0..4`. Akibatnya, Map 6 tidak pernah dipakai saat runtime termasuk di mode `all_vs_all`.
-4. **Opsi `"preload"` di Pause Menu (`pause_layer.gd`, `save_game.gd`)**:
-   - Toggle `preload` di `PauseLayer` membaca dan menyimpan setting `"preload"` ke `SaveGame`, namun fungsi `AudioManager.preload_group()` di `start_menu.gd`, `load_layer.gd`, `battle.gd`, dan `battle_character.gd` tidak pernah memeriksa nilai setting tersebut.
-5. **Lokalisasi (`strings.gd`, `strings.csv`, `skill_labels.gd`, `load_layer.gd`)**:
-   - `Strings` memiliki `ascii_fallback := true` (`en`) dan file `strings.zh.translation`, tetapi tidak ada UI di `settings.gd` untuk mengganti bahasa. Selain itu, `strings.csv` hanya memuat 7 entri, sedangkan seluruh deskripsi skill (`SkillLabels`), tip loading (`LoadLayer`), dan label HUD di-hardcode berbahasa Inggris.
-6. **Node Placeholder di `battle.tscn` & `HUD/Status`**:
-   - `battle.tscn` masih berisi node statis `MapFloor/Tree/Tower` dan dua `Kakashi` (`Player` dan `Enemy`) yang langsung dihapus/ditimpa saat `_ready()` di `battle.gd`. `battle.gd` juga mencari node opsional `HUD/Status` yang sudah tidak ada di `battle.tscn`.
-7. **Aset Tidak Terpakai**:
-   - `assets/gamemode/` (`6.png`, `chain_mask.png`, `chain_mask2.png`) tidak direferensikan oleh skrip atau scene mana pun. `test_preview.tscn` adalah scene preview statis untuk editor.
+### Fitur Setengah Jadi atau Placeholder
+1. **Menu Online / News / Login (`start_menu.gd`, `strings.csv`, `game_data.gd`)**: Tombol `news_btn` dan `login_btn` masih menampilkan toast `CCTips`; `GameData.SERVER` belum digunakan untuk fitur jaringan.
+2. **Pemilihan Faksi (`GameConfig.player_group`)**: Engine mendukung bermain di tim Akatsuki, tetapi belum ada tombol UI di `mode_select.gd` / `select_layer.gd` untuk mengganti default `"Konoha"`.
+3. **Map 6 (`assets/maps/generated/6.*`)**: Aset map panjang masih tersimpan di repo, namun tidak masuk rotasi map `1..5` setelah mode `all_vs_all` dihapus.
+4. **Lokalisasi (`strings.gd`, `strings.csv`, `skill_labels.gd`)**: Belum ada pemilih bahasa di `settings.gd`; sebagian besar teks UI dan deskripsi skill masih berbahasa Inggris.
+5. **Aset Tidak Terpakai**: `assets/gamemode/` (`6.png`, `chain_mask.png`, `chain_mask2.png`) dan `test_preview.tscn` belum direferensikan saat runtime.
 
 ---
 
 ## 6. Potensi Masalah / Tech Debt & Area Pengembangan
 
-1. **Skrip Monolitik & Logika Spesifik Karakter yang Menumpuk**:
-   - `battle_character.gd` (**4.198 baris**) menyatukan terlalu banyak tanggung jawab: input player, state machine, timeline interpreter, physics/arc jump, deteksi hitbox, kalkulasi damage, AI unit/frog/mon, sistem level/gear, status efek, hingga pembuatan HP bar.
-   - `battle_overrides.gd` (**4.909 baris**) memusatkan pengecualian dan AI khusus ~40+ karakter/form dalam satu file statis penuh `match` dan kondisi `if unit_name == ...`.
-   - *Saran pengembangan*: Pisahkan komponen menjadi sub-node/modul (mis. `UnitCombat`, `UnitTimeline`, `UnitAI`, `UnitGear`, dan `HeroBehavior` berbasis Strategy/Resource per karakter) sebelum menambah hero atau mode baru.
-
-2. **Bug Logika AI Terdeteksi (`_combat_point_contribution`)**:
-   - Di `scripts/battle/battle_character.gd` (baris 1185–1191):
-     ```gdscript
-     if _can[1]: base += int(obs_cp[1])
-     if _can[2]: base += int(obs_cp[2])
-     if _can[2]: base += int(obs_cp[3])
-     ```
-     Kondisi ketiga memeriksa `_can[2]` lagi alih-alih `_can[3]`, sehingga perhitungan bobot *combat point* AI keliru saat skill 2 dan skill 3 memiliki status cooldown berbeda.
-
-3. **Ketergantungan Path Absolut `/root/Battle`**:
-   - `BattleCharacter`, `BattleHUD`, dan `GearShop` sering memanggil `get_node_or_null("/root/Battle")` dan `get_node_or_null("/root/Battle/BattleHUD")` secara langsung. Ini membuat scene `battle.tscn` tidak dapat di-instantiate sebagai sub-scene dengan nama node berbeda atau diuji secara terisolasi tanpa error/silent-fail.
-
-4. **Deteksi Hitbox Manual `O(N)` Tanpa Physics / Spatial Partition**:
-   - Setiap `_attack()` maupun proyektil (`_process_projectile`, `_bullet_broadcast`) melakukan iterasi seluruh node di grup `"characters"`. Pada mode `all_vs_all` (72 hero + summon + frog/proyektil), kompleksitas pengecekan tiap frame bisa menjadi bottleneck performa CPU, terutama di Android.
-
-5. **Koordinasi AI Terbatas & HUD Polling**:
-   - `AIDirector` hanya aktif pada mode `all_vs_all`, sehingga di mode tim standar (`3v3`, `4v4`, `hardcore`) unit AI bertindak secara individual tanpa arahan taktis tim.
-   - `BattleHUD._process()` melakukan sinkronisasi label/bar/minimap setiap frame secara polling alih-alih sepenuhnya berbasis sinyal dari `BattleCharacter` dan `Battle`.
-   - Seluruh UI dibuat secara prosedural dengan konversi koordinat manual Cocos (`DESIGN_H = 320.0`), yang mempersulit preview visual di editor Godot.
-
-6. **Pipeline Tools Terikat Path Windows Lokal**:
-   - Skrip di `tools/cocos_import/` (`convert_atlases.py`, `convert_units.py`, `gen_spriteframes.py`, `gen_unit_tres.py`), `tools/make_long_map.py`, dan `tools/audit_animation_timing.py` masih menanamkan path hardcoded seperti `C:\Users\LRX\Documents\...` dan menyimpan duplikasi data unit (`.json` + `.tres`) di `assets/data/units/`. Perlu parameterisasi CLI/env path jika pipeline aset ingin dijalankan ulang di lingkungan lain.
+1. **Deteksi Hitbox Manual `O(N)` Tanpa Spatial Partition**:
+   - `UnitCombat.attack()` dan deteksi proyektil melakukan iterasi seluruh grup `"characters"`. Bebannya ringan pada mode `1v1`–`4v4`, namun tetap layak dioptimalkan jika jumlah entitas aktif meningkat drastis di mode masa depan.
+2. **Migrasi Bertahap ke `HeroBehavior` (`scripts/battle/heroes/`)**:
+   - Kerangka `HeroBehavior` + `HeroRegistry` sudah terpasang di `BattleOverrides`, sedangkan 36 hero bawaan masih dilayani oleh `override_hero_ai.gd` (~3.059 baris) dan `override_mechanics.gd`. Hero baru di Tahap 4 sebaiknya langsung ditulis sebagai subclass `HeroBehavior` terpisah.
+3. **UI Prosedural Tanpa Preview Visual Editor**:
+   - Seluruh layar menu dan `BattleHUD` masih dirakit lewat skrip dengan koordinat Y-up (`DESIGN_H = 320.0`), sehingga perubahan layout tetap memerlukan pengetesan runtime di editor/perangkat.
+4. **Duplikasi Data Unit (`.json` + `.tres`)**:
+   - `assets/data/units/` menyimpan file `.json` mentah berdampingan dengan `.tres` (`UnitData`) hasil `gen_unit_tres.py` (berguna untuk audit `audit_animation_timing.py`, tetapi dapat dikecualikan dari ekspor rilis untuk mengecilkan ukuran APK).

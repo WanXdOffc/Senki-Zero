@@ -11,11 +11,13 @@ The ordered `steps` preserve the original frame/event interleaving that the
 C++ createAnimation() consumes, so they can drive an AnimationPlayer with
 frame + method tracks.
 """
-import os, sys, re, json, csv
+import argparse, os, sys, re, json, csv
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
-COCOS = r"C:\Users\LRX\Documents\NarutoSenki-V2-master\projects\NarutoSenki\Resources"
-GODOT = r"C:\Users\LRX\Documents\naruto-senki"
+DEFAULT_GODOT = Path(__file__).resolve().parents[2]
+COCOS = os.environ.get("NARUTO_SENKI_COCOS", "")
+GODOT = os.environ.get("NARUTO_SENKI_GODOT", str(DEFAULT_GODOT))
 OUT_UNITS = os.path.join(GODOT, "assets", "data", "units")
 OUT_DATA = os.path.join(GODOT, "assets", "data")
 
@@ -110,6 +112,20 @@ def convert_audio_manifest():
     print("audio manifest groups:", len(groups))
 
 def main():
+    global COCOS, GODOT, OUT_UNITS, OUT_DATA
+    parser = argparse.ArgumentParser(description="Convert Cocos2d-x unit XMLs, strings, and audio manifest to Godot data.")
+    parser.add_argument("--cocos", default=COCOS,
+                        help="Path to Cocos2d-x NarutoSenki Resources directory (or set NARUTO_SENKI_COCOS).")
+    parser.add_argument("--godot", default=GODOT,
+                        help="Path to Godot project root (default: repo root or NARUTO_SENKI_GODOT).")
+    args = parser.parse_args()
+    if not args.cocos or not os.path.isdir(args.cocos):
+        parser.error("Provide a valid --cocos path or set the NARUTO_SENKI_COCOS environment variable.")
+    COCOS = os.path.abspath(args.cocos)
+    GODOT = os.path.abspath(args.godot)
+    OUT_UNITS = os.path.join(GODOT, "assets", "data", "units")
+    OUT_DATA = os.path.join(GODOT, "assets", "data")
+
     os.makedirs(OUT_UNITS, exist_ok=True)
     os.makedirs(OUT_DATA, exist_ok=True)
     convert_units()

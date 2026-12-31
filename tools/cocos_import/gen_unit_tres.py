@@ -1,9 +1,11 @@
 """
 Generate typed UnitData .tres resources from the converted unit JSON.
 """
-import os, json
+import argparse, os, json
+from pathlib import Path
 
-GODOT = r"C:\Users\LRX\Documents\naruto-senki"
+DEFAULT_GODOT = Path(__file__).resolve().parents[2]
+GODOT = os.environ.get("NARUTO_SENKI_GODOT", str(DEFAULT_GODOT))
 UNITS = os.path.join(GODOT, "assets", "data", "units")
 
 def gd(v):
@@ -22,6 +24,14 @@ def gd(v):
     raise TypeError(str(type(v)))
 
 def main():
+    global GODOT, UNITS
+    parser = argparse.ArgumentParser(description="Generate typed UnitData .tres resources from unit JSON files.")
+    parser.add_argument("--godot", default=GODOT,
+                        help="Path to Godot project root (default: repo root or NARUTO_SENKI_GODOT).")
+    args = parser.parse_args()
+    GODOT = os.path.abspath(args.godot)
+    UNITS = os.path.join(GODOT, "assets", "data", "units")
+
     count = 0
     for root, _, files in os.walk(UNITS):
         for fn in files:

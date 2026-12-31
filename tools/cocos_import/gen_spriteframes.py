@@ -2,10 +2,12 @@
 Phase C: build Godot SpriteFrames .tres from the unit XML action data,
 referencing AtlasTextures on the repacked atlases.
 """
-import os, re, json, xml.etree.ElementTree as ET
+import argparse, os, re, json, xml.etree.ElementTree as ET
+from pathlib import Path
 
-COCOS = r"C:\Users\LRX\Documents\NarutoSenki-V2-master\projects\NarutoSenki\Resources"
-GODOT = r"C:\Users\LRX\Documents\naruto-senki"
+DEFAULT_GODOT = Path(__file__).resolve().parents[2]
+COCOS = os.environ.get("NARUTO_SENKI_COCOS", "")
+GODOT = os.environ.get("NARUTO_SENKI_GODOT", str(DEFAULT_GODOT))
 ATLAS_DIR = os.path.join(GODOT, "assets", "atlas")
 OUT_DIR = os.path.join(GODOT, "assets", "sprites")
 
@@ -13,22 +15,25 @@ def res_path(p):
     return "res://" + os.path.relpath(p, GODOT).replace("\\", "/")
 
 frame_map = {}
-collisions = 0
-frame_files = []
-for root, _, files in os.walk(ATLAS_DIR):
-    for fn in files:
-        if fn.endswith(".frames.json"):
-            frame_files.append(os.path.join(root, fn))
-for path in sorted(frame_files):
-    data = json.load(open(path, encoding="utf-8"))
-    png = path.replace(".frames.json", ".png")
-    rp = res_path(png)
-    for name, r in data["frames"].items():
-        if name in frame_map:
-            collisions += 1
-            continue
-        frame_map[name] = (rp, r)
-print("frame map:", len(frame_map), "collisions skipped:", collisions)
+
+def load_frame_map():
+    frame_map.clear()
+    collisions = 0
+    frame_files = []
+    for root, _, files in os.walk(ATLAS_DIR):
+        for fn in files:
+            if fn.endswith(".frames.json"):
+                frame_files.append(os.path.join(root, fn))
+    for path in sorted(frame_files):
+        data = json.load(open(path, encoding="utf-8"))
+        png = path.replace(".frames.json", ".png")
+        rp = res_path(png)
+        for name, r in data["frames"].items():
+            if name in frame_map:
+                collisions += 1
+                continue
+            frame_map[name] = (rp, r)
+    print("frame map:", len(frame_map), "collisions skipped:", collisions)
 
 def esc(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
@@ -102,6 +107,21 @@ def parse_actions(xml_path):
     return actions
 
 def main():
+    global COCOS, GODOT, ATLAS_DIR, OUT_DIR
+    parser = argparse.ArgumentParser(description="Build Godot SpriteFrames .tres from Cocos2d-x unit XMLs.")
+    parser.add_argument("--cocos", default=COCOS,
+                        help="Path to Cocos2d-x NarutoSenki Resources directory (or set NARUTO_SENKI_COCOS).")
+    parser.add_argument("--godot", default=GODOT,
+                        help="Path to Godot project root (default: repo root or NARUTO_SENKI_GODOT).")
+    args = parser.parse_args()
+    if not args.cocos or not os.path.isdir(args.cocos):
+        parser.error("Provide a valid --cocos path or set the NARUTO_SENKI_COCOS environment variable.")
+    COCOS = os.path.abspath(args.cocos)
+    GODOT = os.path.abspath(args.godot)
+    ATLAS_DIR = os.path.join(GODOT, "assets", "atlas")
+    OUT_DIR = os.path.join(GODOT, "assets", "sprites")
+
+    load_frame_map()
     os.makedirs(OUT_DIR, exist_ok=True)
     xmls = []
     for root, _, files in os.walk(os.path.join(COCOS, "Unit")):

@@ -11,12 +11,13 @@ Un-trim placement formula (works for format 2 and 3):
 where (W,H)=sourceSize, (sw,sh)=trimmed size, (ox,oy)=offset (cocos y-up).
 Rotated frames occupy the swapped rect (x, y, h, w) and are transposed back.
 """
-import os, re, zlib, struct, json, plistlib
-import numpy as np
+import argparse, os, re, zlib, struct, json, plistlib
+from pathlib import Path
 from PIL import Image
 
-COCOS = r"C:\Users\LRX\Documents\NarutoSenki-V2-master\projects\NarutoSenki\Resources"
-GODOT = r"C:\Users\LRX\Documents\naruto-senki"
+DEFAULT_GODOT = Path(__file__).resolve().parents[2]
+COCOS = os.environ.get("NARUTO_SENKI_COCOS", "")
+GODOT = os.environ.get("NARUTO_SENKI_GODOT", str(DEFAULT_GODOT))
 OUT_ATLAS = os.path.join(GODOT, "assets", "atlas")
 PAD = 2
 MAX_W = 4096
@@ -31,6 +32,7 @@ def decompress_ccz(path):
     return zlib.decompress(raw[16:])
 
 def pvr_to_image(path):
+    import numpy as np
     d = decompress_ccz(path)
     if struct.unpack("<I", d[44:48])[0] != 0x21525650:
         raise ValueError("only PVR v2 supported: " + path)
@@ -139,6 +141,19 @@ def pack(frames):
     return atlas, rects
 
 def main():
+    global COCOS, GODOT, OUT_ATLAS
+    parser = argparse.ArgumentParser(description="Decode and repack Cocos2d-x atlases for Godot 4.")
+    parser.add_argument("--cocos", default=COCOS,
+                        help="Path to Cocos2d-x NarutoSenki Resources directory (or set NARUTO_SENKI_COCOS).")
+    parser.add_argument("--godot", default=GODOT,
+                        help="Path to Godot project root (default: repo root or NARUTO_SENKI_GODOT).")
+    args = parser.parse_args()
+    if not args.cocos or not os.path.isdir(args.cocos):
+        parser.error("Provide a valid --cocos path or set the NARUTO_SENKI_COCOS environment variable.")
+    COCOS = os.path.abspath(args.cocos)
+    GODOT = os.path.abspath(args.godot)
+    OUT_ATLAS = os.path.join(GODOT, "assets", "atlas")
+
     plists = []
     for root, _, files in os.walk(COCOS):
         for fn in files:

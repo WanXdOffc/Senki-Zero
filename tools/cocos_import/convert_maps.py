@@ -5,8 +5,9 @@ object groups (spawn points, tower/meta markers, ...).
 
 Godot 4 has no built-in .tmx importer, so this avoids a third-party addon.
 """
-import os, sys, re, json, base64, gzip, zlib, struct
+import argparse, os, sys, re, json, base64, gzip, zlib, struct
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from PIL import Image
 
 try:
@@ -17,7 +18,8 @@ except Exception:
 def safe(name):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", name)
 
-GODOT = r"C:\Users\LRX\Documents\naruto-senki"
+DEFAULT_GODOT = Path(__file__).resolve().parents[2]
+GODOT = os.environ.get("NARUTO_SENKI_GODOT", str(DEFAULT_GODOT))
 MAPS = os.path.join(GODOT, "assets", "maps")
 OUT = os.path.join(MAPS, "generated")
 
@@ -73,6 +75,15 @@ def parse_tmx(path):
     return info
 
 def main():
+    global GODOT, MAPS, OUT
+    parser = argparse.ArgumentParser(description="Convert Tiled .tmx maps into pre-composited PNG layers + JSON metadata.")
+    parser.add_argument("--godot", default=GODOT,
+                        help="Path to Godot project root (default: repo root or NARUTO_SENKI_GODOT).")
+    args = parser.parse_args()
+    GODOT = os.path.abspath(args.godot)
+    MAPS = os.path.join(GODOT, "assets", "maps")
+    OUT = os.path.join(MAPS, "generated")
+
     os.makedirs(OUT, exist_ok=True)
     texcache = {}
     for fn in sorted(os.listdir(MAPS)):
