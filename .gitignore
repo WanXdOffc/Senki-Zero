@@ -24,5 +24,10 @@
 /tools/long_map_6.tmx
 /tools/long_map_6.tmx.import
 
+<<<<<<< HEAD
 # Original SD asset backup created by tools/upscale_hd.py (rollback safety)
 /_assets_sd_backup/
+=======
+
+_assets_sd_backup/
+>>>>>>> 529d28c (chore: update project metadata, export presets, and branding assets)
